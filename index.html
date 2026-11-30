@@ -127,7 +127,16 @@
             <p class="splash-sub">From Amogenz</p>
             <div class="ios-spinner"></div>
         </div>
-    </div> 
+    </div>
+    <script>
+    /* Splash anti-macet (v1.1.4): sembunyikan splash dengan batas waktu
+       paksa 2500ms — JANGAN gantung ke window.load, karena load menunggu
+       semua host luar (font Google, unpkg, Umami, ibb, gstatic); satu host
+       nyangkut = splash muter selamanya walau sinyal bagus. */
+    (function(){var done=false;function hide(){if(done)return;done=true;var s=document.getElementById('splash-screen');if(s)s.classList.add('hide');}
+    window.addEventListener('load',function(){setTimeout(hide,1200);});
+    setTimeout(hide,2500);})();
+    </script>
 
     <div class="app-viewport">
         <!-- IOS LIGHT NAVBAR -->
@@ -1090,7 +1099,7 @@
 
     </div>
 
-    <script type="module" src="script.js?v=2"></script>
+    <script type="module" src="script.js?v=3"></script>
     <script type="module" src="nahwu-login.js?v=4"></script>
 </body>
 </html>

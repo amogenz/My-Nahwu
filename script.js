@@ -17,13 +17,9 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// Hide Splash Screen
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    const splash = document.getElementById('splash-screen');
-    if (splash) splash.classList.add('hide');
-  }, 1200);
-});
+// Splash disembunyikan oleh inline script di index.html (batas waktu paksa
+// 2500ms) — jangan gantung ke window.load di sini: load menunggu semua host
+// luar, satu host nyangkut = splash muter selamanya.
 
 // DEFAULT CONSTANTS
 const DEFAULT_AVATAR = 'https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp';
