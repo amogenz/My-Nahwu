@@ -787,7 +787,7 @@ function updateScoreUI() {
 // SYSTEM DOODLE / EVENT SKIN TEMPLATES
 // ====================================
 
-const FORCE_EVENT = "hsn2026"; 
+const FORCE_EVENT = null; 
 
 const EVENT_TEMPLATES = {
     "mqsd": {
