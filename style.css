@@ -283,10 +283,11 @@ body {
 .ios-globe-link:active { opacity: 0.6; }
 
 /* ================= TOMBOL GLOBE BAHASA DI NAVBAR ================= */
-/* Dua globe berdampingan: kiri = ganti bahasa (tombol, + lencana kode bahasa
-   aktif), kanan = tautan Web Amogenz (tetap seperti semula). Ikon globe
-   simetris — tidak perlu dibalik/mirror saat dir=rtl; centang di daftar
-   pemilih memakai margin-inline-start agar arahnya benar di RTL. */
+/* Dua tombol berdampingan: kiri = ganti bahasa (globe + lencana kode bahasa
+   aktif), kanan = tautan Web Amogenz (ikon panah-keluar, BUKAN globe lagi —
+   v1.1.6: dua ph-globe kembar membingungkan). Ikon globe simetris — tidak
+   perlu dibalik/mirror saat dir=rtl; centang di daftar pemilih memakai
+   margin-inline-start agar arahnya benar di RTL. */
 .nav-actions {
     display: flex;
     align-items: center;
