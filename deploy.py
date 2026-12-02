@@ -17,6 +17,10 @@ FILES = [
     'script.js',
     'style.css',
     'nahwu-login.js',
+    'lang/id.js',
+    'lang/en.js',
+    'lang/ar.js',
+    'lang/i18n.js',
     'oauth/callback.html',
     'vercel.json',
     'version.json',
@@ -38,7 +42,9 @@ def call_tool(name, args):
 
 def main():
     # 1) Minifikasi ulang script.js dari sumber (pipeline terverifikasi)
-    r = subprocess.run(['/tmp/node_modules/.bin/terser', os.path.join(SRC, 'script.js'),
+    # --module WAJIB sejak v1.1.5: script.js memakai top-level await
+    # (await initI18n()) yang gagal parse tanpa mode module.
+    r = subprocess.run(['/tmp/node_modules/.bin/terser', '--module', os.path.join(SRC, 'script.js'),
                         '-c', '-m', '-o', os.path.join(ROOT, 'script.js')],
                        capture_output=True, text=True, timeout=120)
     if r.returncode != 0:

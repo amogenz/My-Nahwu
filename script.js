@@ -1,6 +1,12 @@
-// --- 1. IMPORT FIREBASE SDK (ES MODULES) ---
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+// --- 1. FIREBASE SDK (MALAS — perbaikan performa v1.1.5 #5) ---
+// SDK Firebase (70.538 B, menahan DCL) HANYA diunduh saat tab Syarah pertama
+// dibuka — satu-satunya pemakai RTDB (initExploreSyarahSync). Sebelum itu
+// tidak ada satu pun request ke gstatic/firebasedatabase di load awal.
+// Sebelumnya: static import di atas, diunduh + dieksekusi tiap buka halaman.
+
+// --- I18N: kamus bahasa antarmuka (default Indonesia) ---
+import { t, initI18n, getLocale, getLang, setLang, SUPPORTED_LANGS, hasSavedLang, browserMappedLang, hasDetectionSignals, wasLangPrompted, markLangPrompted, detectLangFromIp } from './lang/i18n.js?v=2';
+await initI18n();
 
 // --- 2. KONFIGURASI FIREBASE AMOGENZ ---
 const firebaseConfig = { 
@@ -13,9 +19,27 @@ const firebaseConfig = {
     appId: "1:864003468268:web:7c861806529a0dacd66ec9" 
 };
 
-// --- 3. INISIALISASI DATABASE ---
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
+// --- 3. INISIALISASI FIREBASE (MALAS) ---
+// Janji tunggal supaya SDK hanya diunduh + init sekali walau tab Syarah
+// dibuka-tutup berkali-kali. Gagal muat (jaringan) = janji dibuang supaya
+// percobaan berikut bisa mencoba lagi; initExploreSyarahSync menampilkan
+// pesan gagal, bukan halaman mati.
+let __firebase = null; // { db, ref, onValue } sesudah dimuat
+let __firebasePromise = null;
+function getFirebase() {
+    if (__firebase) return Promise.resolve(__firebase);
+    if (!__firebasePromise) {
+        __firebasePromise = Promise.all([
+            import("https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js"),
+            import("https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js"),
+        ]).then(([appMod, dbMod]) => {
+            const app = appMod.initializeApp(firebaseConfig);
+            __firebase = { db: dbMod.getDatabase(app), ref: dbMod.ref, onValue: dbMod.onValue };
+            return __firebase;
+        }).catch((err) => { __firebasePromise = null; throw err; });
+    }
+    return __firebasePromise;
+}
 
 // Splash disembunyikan oleh inline script di index.html (batas waktu paksa
 // 2500ms) — jangan gantung ke window.load di sini: load menunggu semua host
@@ -49,122 +73,122 @@ const SVG_MEDAL_NUSANTARA = `<svg fill="currentColor" version="1.1" xmlns="http:
 const MEDALS_DB = {
     prasasti_yupa: {
         id: 'prasasti_yupa',
-        title: 'Prasasti Yupa',
+        get title() { return t('medal.prasasti_yupa.name'); },
         icon: 'ph-fill ph-scroll',
-        req: 'Menjawab 1 soal pertama di aplikasi.',
-        philosophy: 'Yupa di Kutai adalah bukti tertulis tertua di Nusantara. Langkah pertamamu mencatat sejarah awal perjalanan menuntut ilmu Nahwu.'
+        get req() { return t('medal.prasasti_yupa.req'); },
+        get philosophy() { return t('medal.prasasti_yupa.philosophy'); }
     },
     sumpah_palapa: {
         id: 'sumpah_palapa',
-        title: 'Sumpah Palapa',
+        get title() { return t('medal.sumpah_palapa.name'); },
         icon: 'ph-fill ph-hand-fist',
-        req: 'Menjawab 10 langkah/soal berturut-turut tanpa salah (Combo Streak).',
-        philosophy: 'Membuat ikrar teguh sebagaimana Mahapatih Gajah Mada menembus rintangan demi menyatukan pemahaman kaidah tanpa goyah.'
+        get req() { return t('medal.sumpah_palapa.req'); },
+        get philosophy() { return t('medal.sumpah_palapa.philosophy'); }
     },
     benteng_somba_opu: {
         id: 'benteng_somba_opu',
-        title: 'Benteng Somba Opu',
+        get title() { return t('medal.benteng_somba_opu.name'); },
         icon: 'ph-fill ph-castle-turret',
-        req: 'Menyelesaikan 1 sesi analisis kalimat dengan Akurasi 100% (Perfect Run).',
-        philosophy: 'Pertahanan Somba Opu di Gowa yang tangguh dan tak tertembus, merajai ketelitian tanpa celah dalam analisis I\'rob.'
+        get req() { return t('medal.benteng_somba_opu.req'); },
+        get philosophy() { return t('medal.benteng_somba_opu.philosophy'); }
     },
     laskar_diponegoro: {
         id: 'laskar_diponegoro',
-        title: 'Laskar Diponegoro',
+        get title() { return t('medal.laskar_diponegoro.name'); },
         icon: 'ph-fill ph-horse',
-        req: 'Berhasil menjawab benar pada soal yang sebelumnya pernah salah (Recovery).',
-        philosophy: 'Semangat perang gerilya Pangeran Diponegoro yang selalu bangkit merancang strategi baru dari kekeliruan masa lalu.'
+        get req() { return t('medal.laskar_diponegoro.req'); },
+        get philosophy() { return t('medal.laskar_diponegoro.philosophy'); }
     },
     candi_borobudur: {
         id: 'candi_borobudur',
-        title: 'Candi Borobudur',
+        get title() { return t('medal.candi_borobudur.name'); },
         icon: 'ph-fill ph-stack',
-        req: 'Menyelesaikan analisis kalimat di Level Jurumiyah (Level 1).',
-        philosophy: 'Pondasi megah Candi Borobudur mencerminkan penguasaan bab-bab awal Matan Al-Jurumiyah sebagai landasan kokoh.'
+        get req() { return t('medal.candi_borobudur.req'); },
+        get philosophy() { return t('medal.candi_borobudur.philosophy'); }
     },
     jembatan_ampera: {
         id: 'jembatan_ampera',
-        title: 'Jembatan Ampera',
+        get title() { return t('medal.jembatan_ampera.name'); },
         icon: 'ph-fill ph-bridge',
-        req: 'Menyelesaikan analisis kalimat di Level Imrithi (Level 2).',
-        philosophy: 'Penghubung megah di Sungai Musi, menyambungkan pemahaman pemula menuju kedalaman bait-bait nadham Imrithi.'
+        get req() { return t('medal.jembatan_ampera.req'); },
+        get philosophy() { return t('medal.jembatan_ampera.philosophy'); }
     },
     puncak_rinjani: {
         id: 'puncak_rinjani',
-        title: 'Puncak Rinjani',
+        get title() { return t('medal.puncak_rinjani.name'); },
         icon: 'ph-fill ph-mountains',
-        req: 'Menyelesaikan analisis kalimat di Level Alfiyah Isim.',
-        philosophy: 'Mencapai ketinggian Puncak Rinjani mewakili ketangguhan menaklukkan kerumitan hukum-hukum Isim dalam Alfiyah Ibnu Malik.'
+        get req() { return t('medal.puncak_rinjani.req'); },
+        get philosophy() { return t('medal.puncak_rinjani.philosophy'); }
     },
     laksamana_malahayati: {
         id: 'laksamana_malahayati',
-        title: 'Laksamana Malahayati',
+        get title() { return t('medal.laksamana_malahayati.name'); },
         icon: 'ph-fill ph-anchor',
-        req: 'Menyelesaikan analisis kalimat di Level Alfiyah Fi\'il.',
-        philosophy: 'Ketangkasan sang panglima laut perempuan pertama di dunia dalam mengarungi Samudra Fi\'il dan perubahannya.'
+        get req() { return t('medal.laksamana_malahayati.req'); },
+        get philosophy() { return t('medal.laksamana_malahayati.philosophy'); }
     },
     sultan_hasanuddin: {
         id: 'sultan_hasanuddin',
-        title: 'Sultan Hasanuddin',
+        get title() { return t('medal.sultan_hasanuddin.name'); },
         icon: 'ph-fill ph-crown',
-        req: 'Menyelesaikan latihan pada Modul Shorof (Tashrif & I\'lal).',
-        philosophy: 'Keberanian Ayam Jantan dari Timur menembus kerumitan perubahan bentuk kata (Shorof) dan kaidah I\'lal.'
+        get req() { return t('medal.sultan_hasanuddin.req'); },
+        get philosophy() { return t('medal.sultan_hasanuddin.philosophy'); }
     },
     api_nan_tak_kunjung_padam: {
         id: 'api_nan_tak_kunjung_padam',
-        title: 'Api Nan Tak Kunjung Padam',
+        get title() { return t('medal.api_nan_tak_kunjung_padam.name'); },
         icon: 'ph-fill ph-fire',
-        req: 'Mencapai akumulasi total 25 Jawaban Benar.',
-        philosophy: 'Semangat abadi bagaikan api alami Madura yang tak pernah padam menerangi konsistensi belajar.'
+        get req() { return t('medal.api_nan_tak_kunjung_padam.req'); },
+        get philosophy() { return t('medal.api_nan_tak_kunjung_padam.philosophy'); }
     },
     ksatria_majapahit: {
         id: 'ksatria_majapahit',
-        title: 'Ksatria Majapahit',
+        get title() { return t('medal.ksatria_majapahit.name'); },
         icon: 'ph-fill ph-shield-checkered',
-        req: 'Mencapai akumulasi total 50 Jawaban Benar.',
-        philosophy: 'Ketangguhan benteng pertahanan prajurit Wilwatikta dalam menguasai ragam soal dan syawahid.'
+        get req() { return t('medal.ksatria_majapahit.req'); },
+        get philosophy() { return t('medal.ksatria_majapahit.philosophy'); }
     },
     garda_nusantara: {
         id: 'garda_nusantara',
-        title: 'Garda Nusantara',
+        get title() { return t('medal.garda_nusantara.name'); },
         icon: 'ph-fill ph-shield-star',
-        req: 'Mencapai akumulasi total 100 Jawaban Benar.',
-        philosophy: 'Menjadi pelindung ilmu dan penjaga tradisi keilmuan pesantren yang berintegritas tinggi.'
+        get req() { return t('medal.garda_nusantara.req'); },
+        get philosophy() { return t('medal.garda_nusantara.philosophy'); }
     },
     nusantara: {
         id: 'nusantara',
-        title: 'Nusantara',
+        get title() { return t('medal.nusantara.name'); },
         icon: SVG_MEDAL_NUSANTARA,
-        req: 'Menjawab 194 soal benar dan 5 benar berturut-turut (1945).',
-        philosophy: 'Simbol Kemerdekaan 1945 — melambangkan puncak kejayaan dan ketangguhan penguasaan ilmu di seluruh penjuru Nusantara.'
+        get req() { return t('medal.nusantara.req'); },
+        get philosophy() { return t('medal.nusantara.philosophy'); }
     },
     monumen_nasional: {
         id: 'monumen_nasional',
-        title: 'Monumen Nasional',
+        get title() { return t('medal.monumen_nasional.name'); },
         icon: 'ph-fill ph-lighthouse',
-        req: 'Pertama kali mengganti Foto Profil (PP) di halaman Pengaturan.',
-        philosophy: 'Tugu kebanggaan nasional sebagai simbol identitas diri dan semangat juang yang menjulang tinggi.'
+        get req() { return t('medal.monumen_nasional.req'); },
+        get philosophy() { return t('medal.monumen_nasional.philosophy'); }
     },
     pesona_raja_ampat: {
         id: 'pesona_raja_ampat',
-        title: 'Pesona Raja Ampat',
+        get title() { return t('medal.pesona_raja_ampat.name'); },
         icon: 'ph-fill ph-waves',
-        req: 'Pertama kali mengubah Wallpaper Latar atau Warna Aksen aplikasi.',
-        philosophy: 'Keindahan visual kepulauan Raja Ampat yang memperelok tampilan antarmuka tempat menuntut ilmu.'
+        get req() { return t('medal.pesona_raja_ampat.req'); },
+        get philosophy() { return t('medal.pesona_raja_ampat.philosophy'); }
     },
     garuda_pancasila: {
         id: 'garuda_pancasila',
-        title: 'Garuda Pancasila',
+        get title() { return t('medal.garuda_pancasila.name'); },
         icon: 'ph-fill ph-bird',
-        req: 'Pertama kali mengunduh atau membagikan Rapor Hasil (PNG).',
-        philosophy: 'Mengepakkan sayap lambang negara untuk mensyiarkan prestasi dan dorongan motivasi belajar.'
+        get req() { return t('medal.garuda_pancasila.req'); },
+        get philosophy() { return t('medal.garuda_pancasila.philosophy'); }
     },
     wali_sanga: {
         id: 'wali_sanga',
-        title: 'Wali Sanga',
+        get title() { return t('medal.wali_sanga.name'); },
         icon: 'ph-fill ph-compass',
-        req: 'Membuka link Komunitas / Grup Diskusi di tab Info.',
-        philosophy: 'Meneladani kearifan sembilan wali dalam merangkul masyarakat dan memperluas majelis ilmu.'
+        get req() { return t('medal.wali_sanga.req'); },
+        get philosophy() { return t('medal.wali_sanga.philosophy'); }
     }
 };
 
@@ -264,7 +288,7 @@ function unlockMedal(medalId) {
         saveUnlockedMedals(unlocked);
         
         const medal = MEDALS_DB[medalId];
-        showToast(`Medali Terbuka: ${medal.title}!`);
+        showToast(t('toast.medal_unlocked', { medal: medal.title }));
         updateMedalsUI();
     }
 }
@@ -281,37 +305,50 @@ function checkCumulativeScoreMedals(totalScore, streak = 0) {
     }
 }
 
-// --- 2. AUDIO SFX ---
-const sndCorrect = new Audio('https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3');
-const sndWrong = new Audio('https://assets.mixkit.co/active_storage/sfx/995/995-preview.mp3');
-sndCorrect.load(); sndWrong.load();
+// --- 2. AUDIO SFX (MALAS — perbaikan performa v1.1.5 #1) ---
+// Dua MP3 Mixkit (237.827 B tiap load, 91,5% byte warm, menahan window.load)
+// JANGAN dibuat saat modul dievaluasi: objek Audio baru dibuat saat jawaban
+// pertama membutuhkan suara, jadi load awal tidak menarik byte apa pun.
+// preload sengaja tidak dipanggil — play() pertama memicu unduh (di jaringan
+// biasa ~0,5 dtk), masih dalam batas toleransi jeda umpan balik jawaban.
+const SFX_URL_CORRECT = 'https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3';
+const SFX_URL_WRONG = 'https://assets.mixkit.co/active_storage/sfx/995/995-preview.mp3';
+let sndCorrect = null;
+let sndWrong = null;
+function getSndCorrect() { if (!sndCorrect) sndCorrect = new Audio(SFX_URL_CORRECT); return sndCorrect; }
+function getSndWrong() { if (!sndWrong) sndWrong = new Audio(SFX_URL_WRONG); return sndWrong; }
 
 let wrongSoundTimer = null;
 function mainkanSuaraSalah() {
     if (wrongSoundTimer) clearTimeout(wrongSoundTimer);
-    sndWrong.pause();
-    sndWrong.currentTime = 0;
+    const a = getSndWrong();
+    a.pause();
+    a.currentTime = 0;
 
-    sndWrong.play().then(() => {
+    a.play().then(() => {
         wrongSoundTimer = setTimeout(() => {
-            sndWrong.pause();
-            sndWrong.currentTime = 0;
+            a.pause();
+            a.currentTime = 0;
         }, 1300);
     }).catch(err => console.log("Autoplay diblokir:", err));
 }
 
 // --- 3. MARQUEE DATA ---
-const DAWUH_PLAYLIST = [
-    "من تبحر فى علم النحو اهتدى الى كل العلوم - Barangsiapa mendalami ilmu Nahwu, akan mendapat petunjuk ke segala ilmu.",
-    "تعلموا العربية فإنها من دينكم - Pelajarilah bahasa Arab, karena ia adalah bagian dari agamamu. (Umar bin Khattab)",
-    "النحو في الكلام كالملح في الطعام - Nahwu dalam ucapan ibarat garam dalam masakan.",
-    "الخطأ في النحو كالجذام في الوجه - Kesalahan dalam Nahwu ibarat cacat di wajah.",
-    "من جد وجد - Barangsiapa bersungguh-sungguh, pasti dapat.",
-    "Kalam menurut ahli nahwu adalah lafazh yang tersusun yang memberi faedah dengan disengaja.",
-    "Awal ilmu adalah diam, kemudian mendengarkan, menghafal, dan mengamalkan.",
-    "Ilmu tanpa amal bagaikan pohon tanpa buah.",
-    "Setiap Fa'il itu Rafa', every Maf'ul itu Nashob. Pahami kaidah ini sebagai pondasi dasar."
-];
+// Dawuh / ticker dibangun dari kamus (t()) supaya mengikuti bahasa aktif.
+function buildDawuhPlaylist() {
+    return [
+        t('dawuh.0'),
+        t('dawuh.1'),
+        t('dawuh.2'),
+        t('dawuh.3'),
+        t('dawuh.4'),
+        t('dawuh.5'),
+        t('dawuh.6'),
+        t('dawuh.7'),
+        t('dawuh.8')
+    ];
+}
+let DAWUH_PLAYLIST = buildDawuhPlaylist();
 let dawuhIndex = 0;
 
 const TAB_ICONS = {
@@ -323,7 +360,140 @@ const TAB_ICONS = {
 
 // --- 4. STATE ---
 let quizData = null;
-let dbCache = {}; 
+let dbCache = {};
+// Buang semua bank soal yang ter-cache (dipakai saat bahasa diganti agar
+// kuis berikut memuat file bahasa aktif, bukan bank bahasa lama).
+function clearDbCache() { dbCache = {}; }
+
+// --- TAHAP 2: GANTI BAHASA (dipakai BERSAMA oleh #lang-select Pengaturan,
+// pemilih bahasa bottom-sheet tombol globe, prompt satu-kali, dan fallback
+// IP). Satu jalur supaya bank soal + kuis berjalan selalu ikut bahasa baru.
+const NATIVE_LANG_NAMES = { id: 'Bahasa Indonesia', en: 'English', ar: 'العربية' };
+
+async function applyLanguageChange(next) {
+    const lang = SUPPORTED_LANGS.includes(next) ? next : 'id';
+    if (lang === getLang()) return;
+    await setLang(lang);
+    hideLangPrompt(true); // bila prompt sedang tampil, pilihan ini menjawabnya
+    // Bank soal mengikuti bahasa aktif: buang cache agar kuis berikut
+    // memuat file bahasa aktif (atau fallback Indonesia bila file
+    // terjemahan bahasa itu belum ada).
+    clearDbCache();
+    // Bila kuis sedang berjalan, muat ulang kalimat yang sama dalam
+    // bahasa baru (posisi kata + langkah dipertahankan).
+    if (quizData && els.viewQuiz && els.viewQuiz.style.display !== 'none') {
+        try {
+            const DATABASE = await loadDatabaseAsync(currentDatabase, true);
+            const same = DATABASE.find(q => q && q.id_kalimat === quizData.id);
+            if (same && same.analysis) {
+                quizData = {
+                    id: same.id_kalimat,
+                    sentence: same.teks_kalimat || t('quiz.fallback_sentence'),
+                    analysis: same.analysis
+                };
+                if (!quizData.analysis[wordIndex]) wordIndex = 0;
+                const steps = (quizData.analysis[wordIndex] && quizData.analysis[wordIndex].steps) || {};
+                if (!steps[stepIndex.toString()]) stepIndex = 1;
+                renderQuestion();
+            }
+        } catch (err) {
+            console.warn('Gagal memuat ulang soal dalam bahasa baru:', err);
+        }
+    }
+}
+
+// Lencana kode bahasa di tombol globe navbar (ID/EN/AR) + aria-label.
+function refreshLangGlobeUI() {
+    const badge = document.getElementById('lang-code-badge');
+    if (badge) badge.textContent = getLang().toUpperCase();
+    const btn = document.getElementById('btn-lang-globe');
+    if (btn) btn.setAttribute('aria-label', t('lang.globe.title'));
+}
+
+// Tandai pilihan aktif di bottom-sheet pemilih bahasa.
+function refreshLangPickerUI() {
+    document.querySelectorAll('.lang-picker-item').forEach((item) => {
+        item.classList.toggle('active', item.getAttribute('data-lang') === getLang());
+    });
+}
+
+function openLangPicker() {
+    refreshLangPickerUI();
+    const modal = document.getElementById('modal-lang-picker');
+    if (!modal) return;
+    modal.style.display = 'flex';
+    setTimeout(() => modal.classList.add('show'), 10);
+}
+
+function closeLangPicker() {
+    const modal = document.getElementById('modal-lang-picker');
+    if (!modal) return;
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 250);
+}
+
+// --- Prompt tawaran bahasa SATU-KALI (pil kecil, bukan modal) ---
+let pendingOfferedLang = null;
+
+function showLangPrompt(offered) {
+    if (wasLangPrompted() || offered === getLang()) return;
+    pendingOfferedLang = offered;
+    const pill = document.getElementById('lang-prompt');
+    const text = document.getElementById('lang-prompt-text');
+    if (!pill || !text) return;
+    text.textContent = t('lang.prompt.offer', { lang: NATIVE_LANG_NAMES[offered] || offered });
+    pill.hidden = false;
+}
+
+function hideLangPrompt(markDone) {
+    const pill = document.getElementById('lang-prompt');
+    if (pill) pill.hidden = true;
+    pendingOfferedLang = null;
+    if (markDone) markLangPrompted();
+}
+
+// Prompt tidak boleh tampil sebelum splash hilang (splash menutup layar
+// penuh; prompt di bawahnya tak terlihat tapi tetap jangan berebut fokus).
+// Poll ringan maks ~6 detik, lalu tampil apa adanya.
+function waitForSplashHidden() {
+    return new Promise((resolve) => {
+        let n = 0;
+        const timer = setInterval(() => {
+            const splash = document.getElementById('splash-screen');
+            if (!splash || splash.classList.contains('hide') || ++n > 30) {
+                clearInterval(timer);
+                resolve();
+            }
+        }, 200);
+    });
+}
+
+// --- Deteksi IP cadangan (aturan 1-5, lihat lang/i18n.js) ---
+// STRICT non-blocking: dipanggil dari initApp lewat setTimeout SETELAH
+// aplikasi tampil; tidak menunda splash/render/initI18n. Hanya jalan bila
+// TIDAK ada pilihan tersimpan (1) DAN browser tidak memetakan (2).
+async function maybeResolveLangFromIp() {
+    if (hasSavedLang()) return;            // (1) pilihan tersimpan menang
+    if (browserMappedLang()) return;       // (2) sudah diterapkan saat start
+    if (wasLangPrompted()) return;         // prompt satu-kali sudah dipakai
+    if (!hasDetectionSignals()) return;    // (5) tanpa sinyal -> tetap id
+    const offered = await detectLangFromIp(1500); // (3) maks 1,5 dtk
+    await waitForSplashHidden();
+    if (wasLangPrompted() || hasSavedLang()) return; // user sempat memilih
+    if (offered) {
+        // (3) IP berhasil: DITAWARKAN lewat prompt, tidak auto-pindah.
+        // Bila tawaran == bahasa aktif (mis. ID/MY -> id) showLangPrompt
+        // diam karena offered === getLang().
+        showLangPrompt(offered);
+        return;
+    }
+    // (4) Browser tak memetakan DAN IP gagal/timeout -> fallback English
+    // (lingua franca) dan terapkan. fetch tersedia di sini (kalau tidak,
+    // hasDetectionSignals di atas sudah menghentikan di aturan 5).
+    if (typeof fetch !== 'undefined') {
+        await applyLanguageChange('en');
+    }
+}
 let wordIndex = 0;
 let stepIndex = 1;
 let quizScore = { correct: 0, wrong: 0, total: 0 };
@@ -335,6 +505,7 @@ let toastTimer = null;
 // QUIZ REALTIME STREAK & SESSION STATS FOR MEDALS
 let comboStreak = 0;
 let sessionHasError = false;
+let lastSyarahCount = 0; // jumlah riwayat Syarah terakhir (untuk render ulang bahasa)
 
 // --- 5. TOAST NOTIFICATION ---
 function showToast(message) {
@@ -366,6 +537,12 @@ function getLocalStorageSizeKB() {
 function updateStorageSizeUI() {
     if (els.storageSizeVal) {
         els.storageSizeVal.innerText = getLocalStorageSizeKB();
+        // Tempel total cache bank soal (Cache Storage, async) begitu
+        // terhitung; gagal hitung = tetap angka localStorage saja.
+        bankCacheTotalBytes().then((bytes) => {
+            if (!els.storageSizeVal) return;
+            els.storageSizeVal.innerText = getLocalStorageSizeKB() + ' + bank ' + formatBytes(bytes);
+        }).catch(() => {});
     }
 }
 
@@ -377,20 +554,20 @@ function calculateUserRank(totalCorrect) {
     else if (totalCorrect >= 20) rankPosition = 3;
 
     let autoColor = '#8E8E93';
-    let rankText = 'PRAJURIT';
+    let rankText = t('rank.prajurit').toUpperCase();
     let rankIconSvg = SVG_ICONS.prajurit;
 
     if (rankPosition === 1) {
         autoColor = '#FFD700'; // Emas
-        rankText = 'KAISAR';
+        rankText = t('rank.kaisar').toUpperCase();
         rankIconSvg = SVG_ICONS.kaisar;
     } else if (rankPosition === 2) {
         autoColor = '#34C759'; // Hijau Santri
-        rankText = 'PANGLIMA BESAR';
+        rankText = t('rank.panglima').toUpperCase();
         rankIconSvg = SVG_ICONS.panglima;
     } else if (rankPosition === 3) {
         autoColor = '#007AFF'; // Biru Premium
-        rankText = 'JENDRAL';
+        rankText = t('rank.jendral').toUpperCase();
         rankIconSvg = SVG_ICONS.jendral;
     }
 
@@ -423,7 +600,7 @@ function updateRankUI() {
     }
 
     if (els.badgePageScorePill) {
-        els.badgePageScorePill.innerText = `${totalCorrect} Jawaban Benar`;
+        els.badgePageScorePill.innerText = t('rank.score_count', { n: totalCorrect });
     }
 
     // Set Icon SVG pada List Badge Pangkat di Tab Kartu
@@ -439,16 +616,16 @@ function updateRankUI() {
 
     // Update Progress Bar
     let maxGoal = 20;
-    let nextTitle = "JENDRAL";
+    let nextTitle = t('rank.jendral').toUpperCase();
     if (totalCorrect >= 100) {
         maxGoal = 100;
-        nextTitle = "Mencapai Pangkat Tertinggi!";
+        nextTitle = t('rank.next_max_label');
     } else if (totalCorrect >= 50) {
         maxGoal = 100;
-        nextTitle = "KAISAR";
+        nextTitle = t('rank.kaisar').toUpperCase();
     } else if (totalCorrect >= 20) {
         maxGoal = 50;
-        nextTitle = "PANGLIMA BESAR";
+        nextTitle = t('rank.panglima').toUpperCase();
     }
 
     const percent = Math.min(100, Math.round((totalCorrect / maxGoal) * 100));
@@ -456,10 +633,10 @@ function updateRankUI() {
 
     if (els.rpcNextText) {
         if (totalCorrect >= 100) {
-            els.rpcNextText.innerText = "Selamat! Kamu telah berada di Pangkat Tertinggi.";
+            els.rpcNextText.innerText = t('rank.max_reached');
         } else {
             const needMore = maxGoal - totalCorrect;
-            els.rpcNextText.innerText = `Selesaikan ${needMore} soal lagi untuk naik ke ${nextTitle}`;
+            els.rpcNextText.innerText = t('rank.next', { n: needMore, rank: nextTitle });
         }
     }
 
@@ -482,14 +659,14 @@ function updateBadgeCardVisual(elementId, isUnlocked) {
         card.classList.add('unlocked');
         if (statusSpan) {
             statusSpan.className = 'bic-status unlocked';
-            statusSpan.innerHTML = '<i class="ph-bold ph-check"></i> Terbuka';
+            statusSpan.innerHTML = '<i class="ph-bold ph-check"></i> ' + t('common.unlocked');
         }
     } else {
         card.classList.remove('unlocked');
         card.classList.add('locked');
         if (statusSpan) {
             statusSpan.className = 'bic-status locked';
-            statusSpan.innerHTML = '<i class="ph-bold ph-lock"></i> Terkunci';
+            statusSpan.innerHTML = '<i class="ph-bold ph-lock"></i> ' + t('common.locked');
         }
     }
 }
@@ -503,7 +680,7 @@ function updateMedalsUI() {
         els.unlockedCountLabel.innerText = unlocked.length;
     }
     if (els.rcMedalsVal) {
-        els.rcMedalsVal.innerText = `${unlocked.length}/17 Medali`;
+        els.rcMedalsVal.innerText = t('medals.count', { n: unlocked.length });
     }
 
     // 2. Update Grid Tiles Visual
@@ -567,10 +744,10 @@ function openMedalSheet(medalId) {
     if (els.sheetMedalStatus) {
         if (unlocked) {
             els.sheetMedalStatus.className = 'sheet-status-pill unlocked';
-            els.sheetMedalStatus.innerHTML = '<i class="ph-bold ph-check-circle"></i> Terbuka';
+            els.sheetMedalStatus.innerHTML = '<i class="ph-bold ph-check-circle"></i> ' + t('common.unlocked');
         } else {
             els.sheetMedalStatus.className = 'sheet-status-pill locked';
-            els.sheetMedalStatus.innerHTML = '<i class="ph-bold ph-lock"></i> Terkunci';
+            els.sheetMedalStatus.innerHTML = '<i class="ph-bold ph-lock"></i> ' + t('common.locked');
         }
     }
     if (els.sheetMedalRequirement) {
@@ -598,14 +775,14 @@ function closeMedalSheet() {
 // --- 9. HELPER FUNGSI ---
 function getLevelLabel(dbKey) {
     switch(dbKey) {
-        case 'lv1':          return 'Jurumiyah · Lv 1';
-        case 'lv2':          return 'Imrithi · Lv 2';
-        case 'alfiyah-isim': return 'Alfiyah Isim';
-        case 'alfiyah-fiil': return 'Alfiyah Fi\'il';
-        case 'shorof':       return 'Shorof';
-        case 'bina':       return 'Bina';
-        case 'tasrif':       return 'Tasrif';
-        default:             return 'Jurumiyah';
+        case 'lv1':          return t('level.lv1');
+        case 'lv2':          return t('level.lv2');
+        case 'alfiyah-isim': return t('level.alfiyah_isim');
+        case 'alfiyah-fiil': return t('level.alfiyah_fiil');
+        case 'shorof':       return t('level.shorof');
+        case 'bina':       return t('level.bina');
+        case 'tasrif':       return t('level.tasrif');
+        default:             return t('level.lv1.name');
     }
 }
 
@@ -625,49 +802,276 @@ function setRandomMarquee() {
 
 // MEMORI CACHE LOCAL (Di tingkat aplikasi)
 
-function getDbUrl(dbName) {
+// Bank soal yang SUDAH punya file terjemahan di repo Amogenz, per bahasa.
+// Tambahkan nama db di sini tiap kali satu bank selesai diterjemahkan;
+// bank yang belum ada di daftar bahasa itu selalu memakai file Indonesia.
+const LANG_DBS = { en: ['lv1'], ar: ['lv1'] };
+
+// --- CACHE BANK SOAL MENETAP, BATAS 70 MB + AUTO-CLEAR LRU (v1.1.5 #3) ---
+// Titah Bos 2026-12-02 17:13: cache aplikasi MAKS 70 MB, bila penuh bersih
+// sendiri (yang paling lama tidak dipakai dihapus dulu), kuis tetap jalan
+// karena yang terhapus bisa diunduh ulang.
+// Arsitektur dua lapis (audit performa 2026-12-02 §4): lapis 1 memori
+// `dbCache` tetap seperti sekarang — kuis yang sedang jalan tidak pernah
+// tersentuh eviksi; lapis 2 menetap = Cache Storage untuk isi bank (kunci
+// URL) + IndexedDB untuk metadata LRU {key, url, bytes, lastUsed, version}.
+// Batas 70 MB TIDAK BISA ditegakkan oleh HTTP cache browser (tidak ada API
+// ukur/hapus per bank) — karena itu dicatat sendiri per bank di sini.
+// Total bank riil saat ini hanya ~1,08 MB (9 file), jadi LRU praktis tidak
+// akan bekerja oleh pemakaian normal; ia pagar pengaman untuk pertumbuhan
+// mendatang (bank baru, bank audio, dsb.) — pengujiannya disimulasikan.
+const MAX_CACHE_BYTES = 70 * 1024 * 1024; // 70 MB — BATAS KERAS, ditegakkan di bankCachePut
+const BANK_CACHE_NAME = 'mynahwu-banks';
+const BANK_META_DB = 'mynahwu-bank-meta';
+const BANK_META_STORE = 'meta';
+// VERSI BANK — ATURAN: NAIKKAN nilainya SETIAP KALI isi bank soal berubah
+// (file amogenzdb-*.js di repo Amogenz), supaya cache menetap tidak
+// menyajikan bank basi. Nilai awal '2026-12-02' BARU karena bank lv1 baru
+// saja berubah 2 Des 2026 (perbaikan "kemurnian", commit f22bbd94) — load
+// pertama sesudah deploy mengambil bank yang sudah diperbaiki, bukan cache
+// lama. Entri cache dari versi lain dibersihkan otomatis (bankMetaPurgeStale).
+const BANK_VERSION = '2026-12-02';
+// Kait uji (HANYA untuk simulasi batas di console/devtools — TIDAK dipakai
+// aplikasi normal): window.MyNahwuBridge.bankCache.setLimitForTest(n)
+// menurunkan batas sementara supaya auto-clear bisa diuji tanpa mengisi
+// 70 MB sungguhan. Nilai 0 = kembali ke MAX_CACHE_BYTES.
+let __bankCacheTestLimit = 0;
+function bankCacheLimit() { return __bankCacheTestLimit > 0 ? __bankCacheTestLimit : MAX_CACHE_BYTES; }
+
+// --- IndexedDB: metadata LRU ---
+let __bankMetaDbPromise = null;
+function openBankMetaDb() {
+    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('indexedDB tak tersedia'));
+    if (__bankMetaDbPromise) return __bankMetaDbPromise;
+    __bankMetaDbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open(BANK_META_DB, 1);
+        req.onupgradeneeded = () => { req.result.createObjectStore(BANK_META_STORE, { keyPath: 'key' }); };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('indexedDB gagal dibuka'));
+        req.onblocked = () => reject(new Error('indexedDB diblokir'));
+    });
+    __bankMetaDbPromise.catch(() => { __bankMetaDbPromise = null; });
+    return __bankMetaDbPromise;
+}
+function idbRequest(req) {
+    return new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('IndexedDB gagal'));
+    });
+}
+async function bankMetaAll() {
+    const db = await openBankMetaDb();
+    return idbRequest(db.transaction(BANK_META_STORE, 'readonly').objectStore(BANK_META_STORE).getAll());
+}
+async function bankMetaPut(rec) {
+    const db = await openBankMetaDb();
+    return idbRequest(db.transaction(BANK_META_STORE, 'readwrite').objectStore(BANK_META_STORE).put(rec));
+}
+async function bankMetaDelete(key) {
+    const db = await openBankMetaDb();
+    return idbRequest(db.transaction(BANK_META_STORE, 'readwrite').objectStore(BANK_META_STORE).delete(key));
+}
+async function bankMetaClear() {
+    const db = await openBankMetaDb();
+    return idbRequest(db.transaction(BANK_META_STORE, 'readwrite').objectStore(BANK_META_STORE).clear());
+}
+// Total byte cache bank dari metadata (sumber kebenaran ukuran aplikasi).
+// Bersihkan dulu entri versi lama supaya total tidak menghitung bank basi.
+async function bankCacheTotalBytes() {
+    try {
+        await bankMetaPurgeStale();
+        const metas = await bankMetaAll();
+        return metas.reduce((a, m) => a + (m.bytes || 0), 0);
+    } catch (e) { return 0; }
+}
+function formatBytes(n) {
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+    return (n / 1024).toFixed(2) + ' KB';
+}
+
+// --- Cache Storage: isi bank ---
+async function bankCacheGet(url) {
+    if (typeof caches === 'undefined') return null;
+    const cache = await caches.open(BANK_CACHE_NAME);
+    return cache.match(url);
+}
+async function bankCacheDeleteEntry(meta) {
+    try {
+        if (typeof caches !== 'undefined') {
+            const cache = await caches.open(BANK_CACHE_NAME);
+            await cache.delete(meta.url);
+        }
+    } catch (e) { /* lanjut: metadata tetap dihapus */ }
+    try { await bankMetaDelete(meta.key); } catch (e) { /* abaikan */ }
+}
+// Hapus entri dari versi bank lama (sekali per sesi). Tanpa ini, naiknya
+// BANK_VERSION meninggalkan bank basi yang tetap dihitung ke total.
+let __bankStalePurged = false;
+async function bankMetaPurgeStale() {
+    if (__bankStalePurged) return;
+    __bankStalePurged = true;
+    try {
+        const metas = await bankMetaAll();
+        for (const m of metas) {
+            if (m.version !== BANK_VERSION) await bankCacheDeleteEntry(m);
+        }
+    } catch (e) { /* cache tak tersedia: kuis tetap jalan lewat jaringan */ }
+}
+// Simpan bank ke cache menetap + tegakkan batas: hapus entri lastUsed
+// tertua secukupnya sampai total + bytes baru <= batas. Gagal simpan
+// (kuota, mode privat) TIDAK PERNAH menggagalkan kuis — pemanggil menelan
+// error (lihat fetchDatabase).
+async function bankCachePut(key, url, bytes, response) {
+    await bankMetaPurgeStale();
+    const metas = await bankMetaAll();
+    let total = metas.reduce((a, m) => a + (m.bytes || 0), 0);
+    const existing = metas.find((m) => m.key === key);
+    if (existing) total -= (existing.bytes || 0); // timpa: jangan hitung ganda
+    const limit = bankCacheLimit();
+    const sorted = metas.filter((m) => m.key !== key)
+        .slice().sort((a, b) => (a.lastUsed || 0) - (b.lastUsed || 0));
+    for (const m of sorted) {
+        if (total + bytes <= limit) break;
+        await bankCacheDeleteEntry(m);
+        total -= (m.bytes || 0);
+    }
+    if (typeof caches === 'undefined') return;
+    const cache = await caches.open(BANK_CACHE_NAME);
+    await cache.put(url, response);
+    await bankMetaPut({ key, url, bytes, lastUsed: Date.now(), version: BANK_VERSION });
+}
+// Perbarui lastUsed saat bank dipakai dari cache (LRU) — fire-and-forget.
+function bankMetaTouch(key) {
+    bankMetaAll().then((metas) => {
+        const m = metas.find((x) => x.key === key);
+        if (m) bankMetaPut({ ...m, lastUsed: Date.now() }).catch(() => {});
+    }).catch(() => {});
+}
+// Hapus SEMUA cache bank (dipakai tombol "Hapus Cache & Reset Data" lewat
+// caches.delete di tempat lain, dan untuk pengujian).
+async function bankCacheClearAll() {
+    try {
+        if (typeof caches !== 'undefined') await caches.delete(BANK_CACHE_NAME);
+    } catch (e) { /* abaikan */ }
+    try { await bankMetaClear(); } catch (e) { /* abaikan */ }
+}
+
+function getDbUrl(dbName, lang) {
     // 1. Gunakan raw.githubusercontent.com agar langsung ke origin GitHub
     const baseUrl = "https://raw.githubusercontent.com/amogenz/Amogenz/main/db";
-    const cacheBuster = Date.now();
+    // ?v= versi STABIL (bukan Date.now()): URL yang sama bisa dipakai ulang
+    // Cache Storage + HTTP cache, dan pembaruan isi bank ikut naiknya
+    // BANK_VERSION (lihat aturan di atas). Date.now() membuat URL unik tiap
+    // detik sehingga bank selalu diunduh ulang penuh (audit §2a).
+    const cacheBuster = BANK_VERSION;
+    // File terjemahan hanya dipakai bila bahasa aktif BUKAN Indonesia DAN
+    // bank itu sudah diterjemahkan ke bahasa tersebut; selain itu selalu
+    // file Indonesia (jangan sampai kuis mati).
+    const suffix =
+        (lang === 'en' && LANG_DBS.en.includes(dbName)) ? '-en' :
+        (lang === 'ar' && LANG_DBS.ar.includes(dbName)) ? '-ar' : '';
 
     switch(dbName) {
-        case 'lv1':          return `${baseUrl}/amogenzdb-lv1.js?v=${cacheBuster}`;
-        case 'lv2':          return `${baseUrl}/amogenzdb-lv2.js?v=${cacheBuster}`;
-        case 'alfiyah-fiil': return `${baseUrl}/amogenzdb-alfiyah-fiil.js?v=${cacheBuster}`;
-        case 'alfiyah-isim': return `${baseUrl}/amogenzdb-alfiyah-isim.js?v=${cacheBuster}`;
-        case 'shorof':       return `${baseUrl}/amogenzdb-shorof.js?v=${cacheBuster}`;
-        case 'bina':         return `${baseUrl}/amogenzdb-bina.js?v=${cacheBuster}`;
-        case 'tasrif':       return `${baseUrl}/amogenzdb-tasrif.js?v=${cacheBuster}`;
-        default:             return `${baseUrl}/amogenzdb-lv1.js?v=${cacheBuster}`;
+        case 'lv1':          return `${baseUrl}/amogenzdb-lv1${suffix}.js?v=${cacheBuster}`;
+        case 'lv2':          return `${baseUrl}/amogenzdb-lv2${suffix}.js?v=${cacheBuster}`;
+        case 'alfiyah-fiil': return `${baseUrl}/amogenzdb-alfiyah-fiil${suffix}.js?v=${cacheBuster}`;
+        case 'alfiyah-isim': return `${baseUrl}/amogenzdb-alfiyah-isim${suffix}.js?v=${cacheBuster}`;
+        case 'shorof':       return `${baseUrl}/amogenzdb-shorof${suffix}.js?v=${cacheBuster}`;
+        case 'bina':         return `${baseUrl}/amogenzdb-bina${suffix}.js?v=${cacheBuster}`;
+        case 'tasrif':       return `${baseUrl}/amogenzdb-tasrif${suffix}.js?v=${cacheBuster}`;
+        default:             return `${baseUrl}/amogenzdb-lv1${suffix}.js?v=${cacheBuster}`;
     }
 }
 
-async function loadDatabaseAsync(dbName, forceReload = false) {
-    if (!forceReload && dbCache[dbName]) {
-        return dbCache[dbName];
+function parseBankText(text, dbName) {
+    const match = text.match(/export\s+const\s+AMOGENZ_DB_[A-Z0-9_]+\s*=\s*([\s\S]*?);?\s*$/);
+    if (!match || !match[1]) {
+        throw new Error(t('error.db_format', { db: dbName }));
     }
+    let rawData = match[1].trim();
+    return new Function(`return ${rawData}`)();
+}
 
-    const url = getDbUrl(dbName);
+async function fetchDatabase(dbName, lang) {
+    const url = getDbUrl(dbName, lang);
 
     // Dilarang menambah custom headers (Pragma/Cache-Control) agar tidak memicu kegagalan CORS Preflight
     const response = await fetch(url);
 
     if (!response.ok) {
-        throw new Error(`Gagal mengunduh database: ${dbName} (Status: ${response.status})`);
+        throw new Error(t('error.db_download', { db: dbName, status: response.status }));
     }
 
+    // Clone untuk cache menetap SEBELUM body dibaca (Response hanya bisa
+    // dipakai sekali). Ukuran yang dicatat = ukuran TEKS ter-decode
+    // (blob.size), BUKAN Content-Length: header itu ukuran wire yang
+    // terkompresi gzip/brotli (lv1: ~8 KB wire vs 65.558 B isi) dan
+    // berubah-ubah menurut encoding transport — tidak cocok sebagai
+    // ukuran isi yang stabil. blob.size cocok dengan ukuran bank yang
+    // terukur di audit (§4a) dan arahnya konservatif (menghitung lebih
+    // besar dari byte yang benar-benar tersimpan di disk).
+    const cloneForCache = (typeof caches !== 'undefined') ? response.clone() : null;
     const text = await response.text();
-    const match = text.match(/export\s+const\s+AMOGENZ_DB_[A-Z0-9_]+\s*=\s*([\s\S]*?);?\s*$/);
-    
-    if (!match || !match[1]) {
-        throw new Error(`Format data file ${dbName} tidak valid.`);
+    const data = parseBankText(text, dbName);
+    if (cloneForCache) {
+        const bytes = new Blob([text]).size;
+        try {
+            await bankCachePut(`${dbName}:${lang}`, url, bytes, cloneForCache);
+        } catch (e) {
+            console.warn('Bank gagal disimpan ke cache menetap (kuis tetap jalan):', e);
+        }
+    }
+    return data;
+}
+
+// Muat satu bank untuk satu bahasa: memori -> Cache Storage -> jaringan.
+// forceReload melewati MEMORI saja; cache menetap tetap dipakai (0 byte
+// jaringan) — isi bank yang berubah ditangani BANK_VERSION, bukan force.
+async function loadBank(dbName, lang, forceReload = false) {
+    const cacheKey = `${dbName}:${lang}`;
+    if (!forceReload && dbCache[cacheKey]) {
+        return dbCache[cacheKey];
     }
 
-    let rawData = match[1].trim();
-    const parsedData = new Function(`return ${rawData}`)();
+    try {
+        const cached = await bankCacheGet(getDbUrl(dbName, lang));
+        if (cached) {
+            try {
+                const data = parseBankText(await cached.text(), dbName);
+                dbCache[cacheKey] = data;
+                bankMetaTouch(cacheKey);
+                return data;
+            } catch (parseErr) {
+                // Entri cache rusak: buang lalu jatuh ke jaringan.
+                console.warn(`Cache bank ${cacheKey} rusak, unduh ulang:`, parseErr);
+                const metas = await bankMetaAll().catch(() => []);
+                const m = metas.find((x) => x.key === cacheKey);
+                if (m) await bankCacheDeleteEntry(m);
+            }
+        }
+    } catch (e) { /* cache tak tersedia/rusak -> jaringan */ }
 
-    dbCache[dbName] = parsedData;
-    return parsedData;
+    const data = await fetchDatabase(dbName, lang);
+    dbCache[cacheKey] = data;
+    return data;
+}
+
+async function loadDatabaseAsync(dbName, forceReload = false) {
+    const lang = getLang();
+
+    try {
+        return await loadBank(dbName, lang, forceReload);
+    } catch (err) {
+        // Fallback: file terjemahan (-en/-ar) belum ada / gagal dimuat ->
+        // pakai bank Indonesia supaya kuis tetap jalan (UI tetap bahasa
+        // aktif, soal Indonesia). Jalur fallback juga lewat cache menetap.
+        if (lang !== 'id') {
+            console.warn(`Bank soal ${dbName} (-${lang}) gagal dimuat, fallback ke Indonesia:`, err);
+            const dataId = await loadBank(dbName, 'id', forceReload);
+            return dataId;
+        }
+        throw err;
+    }
 }
 
 // Variabel penyimpan teks laporan yang disiapkan
@@ -676,7 +1080,7 @@ let generatedReportText = "";
 // 1. FUNGSI UNTUK MEMBUKA MODAL PRATINJAU LAPORAN
 function openReportModal() {
     if (!quizData || !quizData.analysis || !quizData.analysis[wordIndex]) {
-        showToast("⚠️ Belum ada soal yang aktif");
+        showToast(t('toast.no_active_question'));
         return;
     }
     // === TAMBAHKAN BARIS INI ===
@@ -689,16 +1093,16 @@ function openReportModal() {
     const totalSteps = curWord.steps ? Object.keys(curWord.steps).length : 1;
 
     // Susun format laporan detail
-    generatedReportText = `[LAPORAN KESALAHAN SOAL - MY NAHWU]
+    generatedReportText = `${t('report.header')}
 ----------------------------------
-📌 Kitab/Level : ${getLevelLabel(currentDatabase)}
-🆔 ID Kalimat  : ${quizData.id || '-'}
-📖 Kalimat     : ${quizData.sentence || '-'}
-🔤 Lafadz      : ${curWord.word || '-'} (Lafadz ke-${wordIndex + 1} dari ${totalWords})
-🔢 Langkah     : Langkah ${stepIndex} dari ${totalSteps}
-❓ Pertanyaan  : ${curStep ? curStep.question : '-'}
+${t('report.level', { v: getLevelLabel(currentDatabase) })}
+${t('report.id', { v: quizData.id || '-' })}
+${t('report.sentence', { v: quizData.sentence || '-' })}
+${t('report.word', { v: curWord.word || '-', n: wordIndex + 1, total: totalWords })}
+${t('report.step', { n: stepIndex, total: totalSteps })}
+${t('report.question', { v: curStep ? curStep.question : '-' })}
 ----------------------------------
-(Tempel teks ini di DM IG @nahwuos, sertakan screenshot jika ada)`;
+${t('report.footer')}`;
 
     // Tampilkan teks ke dalam modal
     const previewElem = document.getElementById('report-preview-text');
@@ -726,7 +1130,7 @@ function executeSendReport() {
     // Salin otomatis ke Clipboard HP User
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(generatedReportText).then(() => {
-            showToast("📋 Detail disalin! Silakan tempel di DM IG");
+            showToast(t('toast.report_copied'));
         }).catch(() => fallbackCopyText(generatedReportText));
     } else {
         fallbackCopyText(generatedReportText);
@@ -747,7 +1151,7 @@ function fallbackCopyText(text) {
     textarea.select();
     document.execCommand("copy");
     document.body.removeChild(textarea);
-    showToast("📋 Detail disalin! Silakan tempel di DM IG");
+    showToast(t('toast.report_copied'));
 }
 
 // -------------------
@@ -771,8 +1175,9 @@ function markSentenceSeen(id) {
 function playSound(isCorrect) { 
     if (!els.soundToggle || !els.soundToggle.checked) return; 
     if (isCorrect) { 
-        sndCorrect.currentTime = 0; 
-        sndCorrect.play().catch(() => {}); 
+        const a = getSndCorrect();
+        a.currentTime = 0; 
+        a.play().catch(() => {}); 
     } else { 
         mainkanSuaraSalah(); 
     } 
@@ -787,7 +1192,14 @@ function updateScoreUI() {
 // SYSTEM DOODLE / EVENT SKIN TEMPLATES
 // ====================================
 
-const FORCE_EVENT = null; 
+// Event dipaksa MATI (perbaikan performa v1.1.5 #8): "hsn2026" (Hari Santri
+// Nasional, 15–22 Okt 2026) sudah lewat, tapi selama FORCE_EVENT diset,
+// Russo One + skin event dimuat tiap startup tanpa cek tanggal. Matikan
+// pemicunya saja — semua template EVENT_TEMPLATES tetap ada, dan
+// getActiveEvent() tetap mengaktifkan event lain BILA tanggalnya tiba.
+// DAMPAK TAMPILAN: skin Hari Santri (aksen hijau emerald, font Russo One,
+// badge event, marquee HSN) TIDAK tampil lagi; tampilan kembali default.
+const FORCE_EVENT = null;
 
 const EVENT_TEMPLATES = {
     "mqsd": {
@@ -799,7 +1211,6 @@ const EVENT_TEMPLATES = {
             glowColor: "rgba(0, 168, 89, 0.25)",
             accentGradient: "linear-gradient(90deg, #111827, #00A859, #059669)", // Gradasi Hitam ke Hijau Emerald
             bgGradient: "linear-gradient(135deg, #F9FAFB 0%, #E5E7EB 50%, #D1D5DB 100%)", // Latar Light Neutral Bersih
-            badgeText: "Reuni 3 & Anniversary 7",
             
             fontFamily: "'Russo One', sans-serif",
             fontUrl: "https://fonts.googleapis.com/css2?family=Russo+One&display=swap",
@@ -808,14 +1219,6 @@ const EVENT_TEMPLATES = {
         },
         brandText: 'My Nahwu <svg class="brand-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:inline-block; vertical-align:-2px; margin-left:4px; color:#00A859;"><path d="M12 3L1 9L12 15L21 10.09V17H23V9M5 13.18V17.18C5 19.5 8.13 21 12 21C15.87 21 19 19.5 19 17.18V13.18L12 17L5 13.18Z"/></svg>',
 
-        heroSubtitle: "<b>Selamat dan sukses atas terselenggaranya acara Reuni Ke-3 & Anniversary Ke-7 Wahda Maqoshidana!</b><br><i>'Tujuh tahun merangkai cerita, tiga kali kembali bersua. Mengikat sanad keilmuan, merawat ingatan, dan meneguhkan ukhuwah abadi.'</i>",
-        marquee: [
-            "WAYAHE WAYAHE — Selamat & Sukses atas Terselenggaranya acara Reuni 3 & Anniversary 7 Wahda Maqoshidana!",
-            "Sahabat lama itu seperti buku bagus; meski jarang dibuka, ceritanya tak pernah berubah.",
-            "Pernah bertumbuh di bawah atap dan doa guru yang sama — Menukar rindu menjadi tawa yang nyata.",
-            "اللَّهُمَّ انْفَعْنَا بِمَا عَلَّمْتَنَا وَعَلِّمْنَا مَا يَنْفَعُنَا — Melanggengkan sanad dan kebersamaan santri Maqoshidana."
-        ],
-        raporBadge: "MQSD 20"
     },
     "hsn2026": {
         id: "hsn2026",
@@ -826,7 +1229,6 @@ const EVENT_TEMPLATES = {
             glowColor: "rgba(0, 168, 89, 0.25)",
             accentGradient: "linear-gradient(90deg, #111827, #00A859, #F5B301)", // Hitam → Emerald → Emas (bintang logo HSN 2026)
             bgGradient: "linear-gradient(135deg, #F9FAFB 0%, #E5E7EB 50%, #D1D5DB 100%)", // Latar Light Neutral Bersih
-            badgeText: "Hari Santri Nasional 2026",
 
             fontFamily: "'Russo One', sans-serif",
             fontUrl: "https://fonts.googleapis.com/css2?family=Russo+One&display=swap",
@@ -835,14 +1237,6 @@ const EVENT_TEMPLATES = {
         },
         brandText: 'My Nahwu <svg class="brand-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:inline-block; vertical-align:-2px; margin-left:4px; color:#00A859;"><path d="M12 3L1 9L12 15L21 10.09V17H23V9M5 13.18V17.18C5 19.5 8.13 21 12 21C15.87 21 19 19.5 19 17.18V13.18L12 17L5 13.18Z"/></svg>',
 
-        heroSubtitle: "<b>Selamat Hari Santri Nasional 2026!</b><br><i>'Menguatkan Akar Tradisi, Menjaga Keutuhan Negeri — dari bilik pesantren, untuk Indonesia.'</i>",
-        marquee: [
-            "Selamat Hari Santri Nasional 2026 — Menguatkan Akar Tradisi, Menjaga Keutuhan Negeri!",
-            "22 Oktober 1945: Resolusi Jihad — santri berdiri di garda terdepan kemerdekaan Indonesia.",
-            "Santri hari ini: menguasai ilmu dan teknologi, tanpa tercerabut dari sanad, adab, dan tradisi para masyayikh.",
-            "رَبِّ زِدْنِي عِلْمًا وَارْزُقْنِي فَهْمًا — Ya Allah, tambahkanlah ilmuku dan berilah aku pemahaman."
-        ],
-        raporBadge: "HSN 26"
     },
     "17_agustus": {
         id: "17_agustus",
@@ -854,19 +1248,11 @@ const EVENT_TEMPLATES = {
             glowColor: "rgba(255, 59, 48, 0.35)",
             accentGradient: "linear-gradient(90deg, #FF3B30, #FFFFFF, #FF3B30)",
             bgGradient: "linear-gradient(135deg, #ffffff 0%, #ffe5e5 100%)",
-            badgeText: "17 Agustus 1945",
             fontFamily: "'Russo One', sans-serif",
             fontUrl: "https://fonts.googleapis.com/css2?family=Russo+One&display=swap",
             watermarkIcon: "ph-fill ph-flag-banner"
         },
         brandText: "My Nahwu 🇮🇩",
-        heroSubtitle: "<b>Dirgahayu Republik Indonesia!</b> Kobarkan semangat juang belajar Nahwu.",
-        marquee: [
-        "Dirgahayu Republik Indonesia! Sekali Merdeka Tetap Merdeka.",
-        "حُبُّ الْوَطَنِ مِنَ الْإِيمَانِ — Cinta Tanah Air adalah sebagian dari Iman.",
-        "Mari jaga tradisi keilmuan bangsa demi kejayaan Negeri."
-    ],
-        raporBadge: "KEMERDEKAAN"
     },
     "maulid_rasul": {
         id: "maulid_rasul",
@@ -877,7 +1263,6 @@ const EVENT_TEMPLATES = {
             glowColor: "rgba(0, 107, 63, 0.45)",
             accentGradient: "linear-gradient(90deg, #006B3F, #111111, #D4AF37, #006B3F)",
             bgGradient: "linear-gradient(135deg, #e6f4ea 0%, #fef3c7 50%, #e5e7eb 100%)",
-            badgeText: "Maulid Nabi",
             
             // FONT BARU: EL MESSIRI (Lekukan Kaligrafi Modern & Sangat Rapi)
             fontFamily: "'Montserrat', sans-serif",
@@ -886,13 +1271,6 @@ const EVENT_TEMPLATES = {
             watermarkIcon: "ph-fill ph-moon-stars"
         },
         brandText: 'My Nahwu <svg class="brand-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:inline-block; vertical-align:-2px; margin-left:4px; color:#006B3F;"><path d="M12 2C11.5 3 10 4.5 10 7C7 8.5 5 11.5 5 15V21H19V15C19 11.5 17 8.5 14 7C14 4.5 12.5 3 12 2ZM12 4.2C12.3 4.8 12.8 5.6 13.2 6.2C12.8 6.1 12.4 6 10.8 6.2C11.2 5.6 11.7 4.8 12 4.2ZM7 16C7 13.2 9.2 11 12 11C14.8 11 17 13.2 17 16V19H7V16Z"/></svg>',
-        heroSubtitle: "<b>Selamat Memperingati Maulid Nabi Muhammad SAW!</b> Teladani akhlak Rasulullah melalui keindahan bahasa Al-Qur'an dan Hadis.",
-        marquee: [
-            "اللَّهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّدٍ وَعَلَى آلِ سَيِّدِنَا مُحَمَّدٍ — Selamat Memperingati Maulid Nabi Muhammad SAW.",
-            "مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ بِهِ طَرِيقًا إِلَى الْجَنَّةِ — Barangsiapa menuntut ilmu, Allah mudahkan jalannya menuju Surga.",
-            "Mari agungkan sholawat dan perdalam pemahaman Nahwu untuk memahami dawuh dan sunnah Rasulullah SAW."
-        ],
-        raporBadge: "MAULID RASUL"
     },
     "naruto": {
         id: "naruto",
@@ -903,7 +1281,6 @@ const EVENT_TEMPLATES = {
             glowColor: "rgba(255, 107, 0, 0.45)",
             accentGradient: "linear-gradient(90deg, #FF6B00, #FF0000, #00A3FF)", // Oranye Kyuubi ke Biru Rasengan
             bgGradient: "linear-gradient(135deg, #FFF8F0 0%, #FFF0E0 50%, #F5E8D8 100%)",
-            badgeText: "Jalan Ninjaku",
             
             // FONT KHUSUS STYLE NINJA / JAPANESE BRUSH (NJOKO / PERMANENT MARKER)
             fontFamily: "'Permanent Marker', 'Plus Jakarta Sans', cursive",
@@ -913,14 +1290,6 @@ const EVENT_TEMPLATES = {
         },
         // LOGO BRAND: "My Nahwu" + SVG Khas Lambang Uzumaki / Spiral Chakra
         brandText: 'My Nahwu <svg class="brand-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" style="display:inline-block; vertical-align:-2px; margin-left:4px; color:#FF6B00;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-3.31 0-6 2.69-6 6 0 2.97 2.16 5.43 5 5.91V14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2h2c0-2.21-1.79-4-4-4z"/></svg>',
-        heroSubtitle: "<b>Dattebayo! Ini Adalah Jalan Ninjaku Dalam Belajar Nahwu!</b><br><i>'Aku tidak akan menarik kembali kata-kataku, dan tidak akan menyerah memahami I'rob. Itulah jalan ninjaku!'</i>",
-        marquee: [
-            "DATTEBAYO! — Pahami kaidah Nahwu sampai menjadi Master Hokage Keilmuan!",
-            "من جد وجد — Barangsiapa yang bersungguh-sungguh melatih Jurus I'rob-nya, dia yang akan berhasil.",
-            "Pantang menyerah dan tidak pernah menarik kata-kata — Itulah Jalan Ninja Santri Nahwu!",
-            "Keluarkan Segel Jurus Tashrif & I'lal untuk menembus kitab-kitab gundul!"
-        ],
-        raporBadge: "HOKAGE"
     },
 
 };
@@ -954,6 +1323,18 @@ function getActiveEvent() {
         }
     }
     return null;
+}
+
+// String event (badge, subtitle, marquee, badge rapor) tinggal di lang/*.js.
+function getEventMarquee(evId) {
+    const out = [];
+    for (let i = 0; i < 8; i++) {
+        const key = `event.${evId}.marquee.${i}`;
+        const s = t(key);
+        if (s === key) break; // kunci tidak ada = marquee habis
+        out.push(s);
+    }
+    return out;
 }
 
 function applyEventSkin() {
@@ -1010,23 +1391,21 @@ function applyEventSkin() {
 
     // 5. Tampilkan Badge Event di Navbar
     const navBadge = document.getElementById('nav-event-badge');
-    if (navBadge && activeEvent.theme.badgeText) {
-        navBadge.innerText = activeEvent.theme.badgeText;
+    if (navBadge) {
+        navBadge.innerText = t('event.' + activeEvent.id + '.badge');
         navBadge.style.backgroundColor = activeEvent.theme.accentColor;
         navBadge.style.display = 'inline-flex';
     }
 
     // 6. Update Subtitle Sapaan di Home Header
     const heroSubtitleEl = document.querySelector('.ios-hero-header p');
-    if (heroSubtitleEl && activeEvent.heroSubtitle) {
-        heroSubtitleEl.innerHTML = activeEvent.heroSubtitle;
+    if (heroSubtitleEl) {
+        heroSubtitleEl.innerHTML = t('event.' + activeEvent.id + '.hero_subtitle');
     }
 
-    // 7. Masukkan Pesan Event ke Running Text Marquee
-    if (activeEvent.marquee) {
-    // Ubah ke array jika bentuknya string biasa
-    const marqueeList = Array.isArray(activeEvent.marquee) ? activeEvent.marquee : [activeEvent.marquee];
-    
+    // 7. Masukkan Pesan Event ke Running Text Marquee (teks dari lang/*.js)
+    const marqueeList = getEventMarquee(activeEvent.id);
+
     // Masukkan semua lafadz ke paling depan DAWUH_PLAYLIST
     marqueeList.slice().reverse().forEach(msg => {
         if (!DAWUH_PLAYLIST.includes(msg)) {
@@ -1038,12 +1417,11 @@ function applyEventSkin() {
     if (typeof updateMarquee === 'function') {
         updateMarquee(DAWUH_PLAYLIST[0]);
     }
-}
 
     // 8. Update Badge & Watermark Rapor PNG
     const rcBadge = document.querySelector('.rc-badge-pill');
-    if (rcBadge && activeEvent.raporBadge) {
-        rcBadge.innerText = activeEvent.raporBadge;
+    if (rcBadge) {
+        rcBadge.innerText = t('event.' + activeEvent.id + '.report_badge');
         rcBadge.style.backgroundColor = activeEvent.theme.accentColor;
     }
 
@@ -1096,13 +1474,13 @@ function loadPersonalization() {
 function updateGreetingUI(name) {
     const cleanName = name.trim();
     if (els.greetingTitle) {
-        els.greetingTitle.innerText = cleanName ? `Assalamu'alaikum, ${cleanName}` : "Assalamu'alaikum";
+        els.greetingTitle.innerText = cleanName ? t('hero.greeting_name', { name: cleanName }) : t('hero.greeting');
     }
     if (els.greetingNameBold) {
-        els.greetingNameBold.innerText = cleanName || "Ammo";
+        els.greetingNameBold.innerText = cleanName || t('user.default_greeting_name');
     }
     if (els.quizUserName) {
-        els.quizUserName.innerText = cleanName || "Pengguna My Nahwu";
+        els.quizUserName.innerText = cleanName || t('user.default_name');
     }
 }
 
@@ -1114,7 +1492,7 @@ function applyUserPP(ppSrc, triggerToast = true) {
     localStorage.setItem('mynahwu_user_pp', ppSrc);
     
     if (triggerToast) {
-        showToast("Foto profil diperbarui");
+        showToast(t('toast.pp_updated'));
         unlockMedal('monumen_nasional'); // Trigger Medal 14: Monumen Nasional
     }
 }
@@ -1129,7 +1507,7 @@ function applyAccentColor(hex, triggerToast = true) {
     });
 
     if (triggerToast) {
-        showToast("Warna aksen diperbarui");
+        showToast(t('toast.accent_updated'));
         unlockMedal('pesona_raja_ampat'); // Trigger Medal 15: Pesona Raja Ampat
     }
 }
@@ -1142,14 +1520,14 @@ function applyBackground(bgValue, triggerToast = true) {
         bgLayer.style.backgroundImage = 'none';
         bgLayer.style.background = '#F2F2F7';
         localStorage.setItem('mynahwu_custom_bg', 'default');
-        if (triggerToast) showToast("Latar kembali ke default iOS");
+        if (triggerToast) showToast(t('toast.bg_default'));
 
     } else if (bgValue.startsWith('linear-gradient')) {
         bgLayer.style.backgroundImage = 'none';
         bgLayer.style.background = bgValue;
         localStorage.setItem('mynahwu_custom_bg', bgValue);
         if (triggerToast) {
-            showToast("Latar gradasi diperbarui");
+            showToast(t('toast.bg_gradient'));
             unlockMedal('pesona_raja_ampat'); // Trigger Medal 15
         }
 
@@ -1158,7 +1536,7 @@ function applyBackground(bgValue, triggerToast = true) {
         bgLayer.style.backgroundImage = `url("${bgValue}")`;
         localStorage.setItem('mynahwu_custom_bg', bgValue);
         if (triggerToast) {
-            showToast("Wallpaper HP dipasang!");
+            showToast(t('toast.wallpaper_set'));
             unlockMedal('pesona_raja_ampat'); // Trigger Medal 15
         }
     }
@@ -1174,21 +1552,21 @@ function applyBgOpacity(val, triggerToast = true) {
     document.documentElement.style.setProperty('--app-overlay-opacity', opacityDecimal);
     localStorage.setItem('mynahwu_bg_opacity', val);
     if (els.valBgOpacity) els.valBgOpacity.innerText = `${val}%`;
-    if (triggerToast) showToast(`Kegelapan wallpaper: ${val}%`);
+    if (triggerToast) showToast(t('toast.bg_darkness', { v: val }));
 }
 
 function applyCardBlur(val, triggerToast = true) {
     document.documentElement.style.setProperty('--card-blur', `${val}px`);
     localStorage.setItem('mynahwu_card_blur', val);
     if (els.valCardBlur) els.valCardBlur.innerText = `${val}px`;
-    if (triggerToast) showToast(`Blur kartu: ${val}px`);
+    if (triggerToast) showToast(t('toast.card_blur', { v: val }));
 }
 
 // --- 11. MODAL MANAGEMENT ---
 function resetModalState() {
     if (els.fbBtnCancel) els.fbBtnCancel.style.display = 'none';
     if (els.fbBtn) {
-        els.fbBtn.innerText = 'Lanjut';
+        els.fbBtn.innerText = t('modal.continue');
         els.fbBtn.classList.remove('danger');
     }
 }
@@ -1211,7 +1589,7 @@ function showConfirmModal(title, msg, onConfirm) {
     
     if (els.fbBtnCancel) els.fbBtnCancel.style.display = 'block';
     if (els.fbBtn) {
-        els.fbBtn.innerText = 'Setuju';
+        els.fbBtn.innerText = t('modal.agree');
         els.fbBtn.classList.add('danger');
     }
 
@@ -1259,7 +1637,7 @@ function checkSavedSessionUI() {
             const rscSubtitle = document.getElementById('rsc-subtitle');
             
             if (rscTitle) rscTitle.innerText = levelName;
-            if (rscSubtitle) rscSubtitle.innerText = `Berhenti di Langkah ${data.stepIndex}`;
+            if (rscSubtitle) rscSubtitle.innerText = t('resume.stopped_at_step', { n: data.stepIndex });
             
             cardResume.style.display = 'flex';
         } catch(e) {
@@ -1295,9 +1673,9 @@ function resumeSavedSession() {
         els.viewStart.style.display = 'none';
         els.viewQuiz.style.display = 'flex';
         renderQuestion();
-        showToast("Progres berhasil dilanjutkan!");
+        showToast(t('toast.session_resumed'));
     } catch(e) {
-        showToast("Gagal memuat sesi tersimpan");
+        showToast(t('toast.session_load_failed'));
         clearActiveSession();
     }
 }
@@ -1313,7 +1691,7 @@ async function startLearningCycle() {
     try {
         const DATABASE = await loadDatabaseAsync(currentDatabase);
         if (!Array.isArray(DATABASE) || DATABASE.length === 0) {
-            throw new Error("Database kosong!");
+            throw new Error(t('error.db_empty'));
         }
 
         const seenIds = getSeenSentences();
@@ -1326,12 +1704,12 @@ async function startLearningCycle() {
         const selectedQuiz = availableQuizzes[Math.floor(Math.random() * availableQuizzes.length)];
 
         if (!selectedQuiz || !selectedQuiz.analysis || !Array.isArray(selectedQuiz.analysis) || selectedQuiz.analysis.length === 0) {
-            throw new Error("Struktur soal tidak lengkap.");
+            throw new Error(t('error.quiz_structure'));
         }
 
         quizData = {
             id: selectedQuiz.id_kalimat,
-            sentence: selectedQuiz.teks_kalimat || "Lafadz Kitab",
+            sentence: selectedQuiz.teks_kalimat || t('quiz.fallback_sentence'),
             analysis: selectedQuiz.analysis
         };
 
@@ -1354,7 +1732,7 @@ async function startLearningCycle() {
 
     } catch (error) {
         console.error("Error loading quiz data:", error);
-        alert("Gagal memuat database. Cek koneksi internet brey!");
+        alert(t('alert.db_failed'));
         els.viewLoading.style.display = 'none';
         els.viewStart.style.display = 'flex';
     }
@@ -1387,7 +1765,7 @@ function renderQuestion() {
     }
 
     if (els.badgeLevel) els.badgeLevel.innerText = getLevelLabel(currentDatabase);
-    els.badge.innerText = `LANGKAH ${stepIndex}/${totalSteps}`;
+    els.badge.innerText = t('quiz.step_label', { n: stepIndex, total: totalSteps });
 
     const currentStepSignature = `${wordIndex}_${stepIndex}`;
     if (els.historyWarning) {
@@ -1400,7 +1778,7 @@ function renderQuestion() {
 
     els.ctxSent.innerText = quizData.sentence || "-";
     els.ctxWord.innerText = curWord.word || "-";
-    els.qText.innerHTML = curStep.question || "Pilih jawaban yang tepat:";
+    els.qText.innerHTML = curStep.question || t('quiz.choose_answer');
     els.options.innerHTML = '';
     
     const optionsList = Array.isArray(curStep.options) ? curStep.options : [];
@@ -1460,10 +1838,10 @@ function handleAnswer(ans, data) {
     const totalSteps = currentWordData && currentWordData.steps ? Object.keys(currentWordData.steps).length : 1;
 
     if (isCorrect) {
-        els.mTitle.innerText = "Benar"; 
+        els.mTitle.innerText = t('modal.correct_title'); 
         els.mTitle.style.color = "#000000"; 
         els.mIcon.innerHTML = '<i class="ph-fill ph-check-circle" style="color: var(--ios-green); font-size: 2rem;"></i>';
-        els.mMsg.innerText = data.explanation || "Jawaban kamu tepat!"; 
+        els.mMsg.innerText = data.explanation || t('quiz.correct_fallback'); 
         els.modal.style.display = 'flex';
         setTimeout(() => els.mCard.style.transform = 'scale(1)', 10);
         
@@ -1479,10 +1857,10 @@ function handleAnswer(ans, data) {
         };
 
     } else {
-        els.mTitle.innerText = "Kurang Tepat"; 
+        els.mTitle.innerText = t('modal.wrong_title'); 
         els.mTitle.style.color = "#000000"; 
         els.mIcon.innerHTML = '<i class="ph-fill ph-x-circle" style="color: var(--ios-red); font-size: 2rem;"></i>';
-        els.mMsg.innerHTML = `Jawaban Benar: <b>${data.correct || "-"}</b><br><br>${data.explanation || ""}`;
+        els.mMsg.innerHTML = t('modal.wrong_body', { answer: data.correct || '-', explanation: data.explanation || '' });
         els.modal.style.display = 'flex';
         setTimeout(() => els.mCard.style.transform = 'scale(1)', 10);
         els.fbBtn.onclick = () => { 
@@ -1494,7 +1872,7 @@ function handleAnswer(ans, data) {
 // SHOW RAPOR RESULT CARD & TRIGGER LEVEL MEDALS
 function showRewardPhase() {
     clearActiveSession(); // Hapus simpanan sesi karena kuis sudah tuntas
-    const userName = localStorage.getItem('mynahwu_user_name') || 'Pengguna My Nahwu';
+    const userName = localStorage.getItem('mynahwu_user_name') || t('user.default_name');
     const userPP = localStorage.getItem('mynahwu_user_pp') || DEFAULT_AVATAR;
 
     if (els.rcUserName) els.rcUserName.innerText = userName;
@@ -1508,7 +1886,7 @@ function showRewardPhase() {
     if (els.rcAccuracyVal) els.rcAccuracyVal.innerText = `${accPercent}%`;
 
     const now = new Date();
-    const dateStr = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const dateStr = now.toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
     if (els.rcDate) els.rcDate.innerText = dateStr;
 
     // Trigger Medal 3: Benteng Somba Opu (Perfect Run 100% Akurasi)
@@ -1536,11 +1914,11 @@ function exportResultPNG() {
     
     const cardElement = document.getElementById('result-card-render');
     if (!cardElement || typeof html2canvas === 'undefined') {
-        alert("Fitur gambar sedang disiapkan, brey!");
+        alert(t('alert.png_not_ready'));
         return;
     }
 
-    showToast("Mengolah Gambar HD...");
+    showToast(t('toast.rendering_png'));
 
     // Patok target lebar ke 2500px agar memicu indikator HD di WhatsApp
     const targetWidth = 2500; 
@@ -1560,13 +1938,13 @@ function exportResultPNG() {
         link.download = `Rapor-MyNahwu-UHD-${Date.now()}.png`;
         link.href = canvas.toDataURL('image/png', 1.0);
         link.click();
-        showToast("Gambar Rapor HD Berhasil Diunduh!");
+        showToast(t('toast.png_downloaded'));
         
         // Trigger Medal 16: Garuda Pancasila (Bagikan/Download PNG)
         unlockMedal('garuda_pancasila');
     }).catch(err => {
         console.error("Gagal export PNG:", err);
-        showToast("Gagal mengunduh gambar");
+        showToast(t('toast.png_failed'));
     });
 }
 
@@ -1582,7 +1960,7 @@ function escapeHTML(str) {
 
 // 1. PARSER TEKS SYARAH (SAFE PARSER)
 function parseSyarahContent(rawText) {
-    if (!rawText) return '<div class="sd-paragraph-card">Detail syarah tidak tersedia.</div>';
+    if (!rawText) return `<div class="sd-paragraph-card">${t('syarah.no_detail')}</div>`;
     
     // Clean & Escape HTML
     let text = String(rawText).replace(/[&<>'"]/g, 
@@ -1591,7 +1969,7 @@ function parseSyarahContent(rawText) {
 
     // Format Header Lafadz Khusus
     text = text.replace(/===\s*LAFADZ:\s*(.*?)\s*===/gi, (match, word) => {
-        return `<div class="sd-lafadz-badge"><i class="ph-bold ph-book-bookmark"></i> LAFADZ: <strong>${word}</strong></div>`;
+        return `<div class="sd-lafadz-badge"><i class="ph-bold ph-book-bookmark"></i> ${t('syarah.lafadz_label')} <strong>${word}</strong></div>`;
     });
 
     // Format Bold (**teks**) dengan Badge Highlight
@@ -1628,21 +2006,32 @@ function parseSyarahContent(rawText) {
 
 // 2. FETCH & BIND DATA GRID FIREBASE (AUTO-DETECT FIELDS)
 
-function initExploreSyarahSync() {
+async function initExploreSyarahSync() {
     const grid = document.getElementById('syarah-grid');
     const badge = document.getElementById('syarah-count-badge');
     if (!grid) return;
 
-    grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.8rem; color: var(--ios-gray);">Memuat data dari Firebase...</p>';
+    grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.8rem; color: var(--ios-gray);">' + t('syarah.loading') + '</p>';
 
+    // Firebase SDK dimuat MALAS di sini (pertama kali tab Syarah dibuka),
+    // bukan saat load halaman — lihat getFirebase() di atas.
+    let fb;
+    try {
+        fb = await getFirebase();
+    } catch (err) {
+        console.error("Firebase gagal dimuat:", err);
+        grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.8rem; color: var(--ios-red);">' + t('syarah.load_failed') + '</p>';
+        return;
+    }
+    const { db, ref, onValue } = fb;
     const cacheRef = ref(db, 'syarah_cache');
 
     onValue(cacheRef, (snapshot) => {
         grid.innerHTML = '';
 
         if (!snapshot.exists()) {
-            if (badge) badge.innerText = '0 Tersimpan';
-            grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.85rem; color: var(--text-tertiary);">Belum ada riwayat tersimpan.</p>';
+            if (badge) { badge.innerText = t('syarah.saved_count', { n: 0 }); lastSyarahCount = 0; }
+            grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.85rem; color: var(--text-tertiary);">' + t('syarah.empty') + '</p>';
             return;
         }
 
@@ -1663,13 +2052,13 @@ function initExploreSyarahSync() {
             return b.key.localeCompare(a.key);
         });
 
-        if (badge) badge.innerText = `${items.length} Tersimpan`;
+        if (badge) { badge.innerText = t('syarah.saved_count', { n: items.length }); lastSyarahCount = items.length; }
 
         items.forEach(item => {
             // Auto-detect nama field lafadz & isi syarah dari Firebase
-            const originalInput = item.original_input || item.text || item.lafadz || item.title || "Lafadz";
+            const originalInput = item.original_input || item.text || item.lafadz || item.title || t('syarah.lafadz_fallback');
             const resultText = item.result || item.content || item.syarah || item.explanation || item.detail || "";
-            const timestamp = item.created_at ? new Date(item.created_at).toLocaleDateString('id-ID') : (item.date || "-");
+            const timestamp = item.created_at ? new Date(item.created_at).toLocaleDateString(getLocale()) : (item.date || '-');
 
             const card = document.createElement('div');
             card.className = 'syarah-card-item';
@@ -1684,7 +2073,7 @@ function initExploreSyarahSync() {
         });
     }, (error) => {
         console.error("Firebase Error:", error);
-        grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.8rem; color: var(--ios-red);">Gagal memuat data dari database.</p>';
+        grid.innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding: 25px; font-size:0.8rem; color: var(--ios-red);">' + t('syarah.load_failed') + '</p>';
     });
 }
 
@@ -1703,8 +2092,8 @@ function openSyarahDetail(title, content) {
     }
 
     // Pastikan string tidak kosong
-    const safeTitle = title && title !== "" ? title : "Lafadz";
-    const safeContent = content && content !== "" ? content : "Tidak ada detail isi syarah yang tersimpan.";
+    const safeTitle = title && title !== "" ? title : t('syarah.lafadz_fallback');
+    const safeContent = content && content !== "" ? content : t('syarah.no_content');
 
     // Render ke layar
     titleEl.innerText = safeTitle;
@@ -1718,7 +2107,7 @@ function openSyarahDetail(title, content) {
         btnCopy.onclick = () => {
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(safeContent);
-                if (typeof showToast === 'function') showToast("Syarah disalin!");
+                if (typeof showToast === 'function') showToast(t('toast.syarah_copied'));
             }
         };
     }
@@ -1745,7 +2134,7 @@ function showExploreDetail(item) {
             btnCopy.onclick = () => {
                 if (navigator.clipboard) {
                     navigator.clipboard.writeText(item.content);
-                    if (typeof showToast === 'function') showToast("Hasil syarah disalin!");
+                    if (typeof showToast === 'function') showToast(t('toast.syarah_result_copied'));
                 }
             };
         }
@@ -1932,9 +2321,55 @@ function initApp() {
             const val = els.userNameInput.value.trim();
             localStorage.setItem('mynahwu_user_name', val);
             updateGreetingUI(val);
-            showToast("Nama berhasil disimpan");
+            showToast(t('toast.name_saved'));
         });
     }
+
+    // Listener Pilih Bahasa (i18n) — ganti bahasa UI + bank soal, simpan pilihan.
+    // Jalur yang sama dipakai pemilih globe + prompt + fallback IP.
+    const langSelect = document.getElementById('lang-select');
+    if (langSelect) {
+        langSelect.addEventListener('change', async (e) => {
+            await applyLanguageChange(e.target.value);
+        });
+    }
+
+    // Tombol globe di navbar -> bottom-sheet pemilih bahasa (2 jalan masuk:
+    // globe + baris Bahasa di Pengaturan).
+    const btnLangGlobe = document.getElementById('btn-lang-globe');
+    if (btnLangGlobe) btnLangGlobe.addEventListener('click', openLangPicker);
+    const modalLangPicker = document.getElementById('modal-lang-picker');
+    if (modalLangPicker) {
+        modalLangPicker.addEventListener('click', (e) => {
+            if (e.target === modalLangPicker) closeLangPicker();
+        });
+    }
+    const langPickerClose = document.getElementById('lang-picker-close');
+    if (langPickerClose) langPickerClose.addEventListener('click', closeLangPicker);
+    document.querySelectorAll('.lang-picker-item').forEach((item) => {
+        item.addEventListener('click', async () => {
+            closeLangPicker();
+            await applyLanguageChange(item.getAttribute('data-lang'));
+        });
+    });
+
+    // Prompt tawaran bahasa satu-kali: Ya -> pindah + tandai; Tidak -> tetap
+    // + tandai (tidak pernah muncul lagi dalam kedua kasus).
+    const langPromptYes = document.getElementById('lang-prompt-yes');
+    if (langPromptYes) {
+        langPromptYes.addEventListener('click', async () => {
+            const offered = pendingOfferedLang;
+            hideLangPrompt(true);
+            if (offered) await applyLanguageChange(offered);
+        });
+    }
+    const langPromptNo = document.getElementById('lang-prompt-no');
+    if (langPromptNo) langPromptNo.addEventListener('click', () => hideLangPrompt(true));
+
+    refreshLangGlobeUI();
+    refreshLangPickerUI();
+    // Deteksi IP cadangan: background, SETELAH aplikasi tampil (non-blocking).
+    setTimeout(() => { maybeResolveLangFromIp(); }, 300);
 
     // Listener Upload Foto Profil (PP)
     if (els.ppUploadInput) {
@@ -2005,8 +2440,8 @@ function initApp() {
     if (els.btnClearCache) {
         els.btnClearCache.addEventListener('click', () => {
             showConfirmModal(
-                '⚠️ Sapu Bersih Nuklir?',
-                'Tindakan ini akan MEMUSNAHKAN SELURUH cache, foto profil, wallpaper, data poin, medali, session, dan cookie sampai 0 KB bersih total tanpa sisa!',
+                t('confirm.wipe_title'),
+                t('confirm.wipe_msg'),
                 async () => {
                     try {
                         if ('caches' in window) {
@@ -2072,8 +2507,8 @@ function initApp() {
     document.getElementById('btn-start').addEventListener('click', () => {
     if (localStorage.getItem('mynahwu_saved_session')) {
         showConfirmModal(
-            'Mulai Kuis Baru?',
-            'Sesi kuis yang tersimpan sebelumnya akan dihapus.',
+            t('confirm.new_quiz_title'),
+            t('confirm.new_quiz_msg'),
             () => {
                 clearActiveSession();
                 trackUmami('mulai_belajar_diklik', { kitab_aktif: currentDatabase });
@@ -2094,7 +2529,7 @@ function initApp() {
     els.viewQuiz.style.display = 'none';
     els.viewStart.style.display = 'flex';
     checkSavedSessionUI(); // Munculkan card di Home
-    showToast("Progres kuis tersimpan");
+    showToast(t('toast.session_saved'));
 });
 
     
@@ -2148,12 +2583,16 @@ const btnDiscardAction = document.getElementById('btn-discard-action');
 if (btnDiscardAction) {
     btnDiscardAction.addEventListener('click', () => {
         clearActiveSession();
-        showToast("Sesi kuis dihapus");
+        showToast(t('toast.session_deleted'));
     });
 }
 
 // Cek jika ada sesi tersimpan saat aplikasi pertama kali dimuat
 checkSavedSessionUI();
+
+// Badge jumlah Syarah mengikuti bahasa aktif (0 sebelum data Firebase tiba)
+const syarahCountBadgeInit = document.getElementById('syarah-count-badge');
+if (syarahCountBadgeInit) syarahCountBadgeInit.innerText = t('syarah.saved_count', { n: 0 });
 
 // Tambahkan di dalam initApp():
 const btnBackExplore = document.getElementById('btn-back-explore');
@@ -2185,16 +2624,58 @@ if (btnBackExplore) {
         getDbKey: () => currentDatabase,
         switchPage,
         showToast,
+        // Kait uji cache bank 70 MB + suara (dipakai verifikasi v1.1.5;
+        // hanya baca/uji, tidak mengubah perilaku aplikasi normal).
+        bankCache: {
+            totalBytes: bankCacheTotalBytes,
+            list: () => bankMetaAll().catch(() => []),
+            maxBytes: () => bankCacheLimit(),
+            setLimitForTest: (n) => { __bankCacheTestLimit = n > 0 ? n : 0; },
+            clear: bankCacheClearAll,
+        },
+        sfxState: () => ({
+            correct: sndCorrect ? { paused: sndCorrect.paused, time: sndCorrect.currentTime, src: sndCorrect.currentSrc } : null,
+            wrong: sndWrong ? { paused: sndWrong.paused, time: sndWrong.currentTime, src: sndWrong.currentSrc } : null,
+        }),
     };
     // Kembali dari login AMOGENZ (?aksara=linked) → buka Pengaturan.
     if (new URLSearchParams(location.search).get('aksara') === 'linked') {
         switchPage('info');
-        showToast('Akun Aksara terhubung');
+        showToast(t('toast.aksara_linked'));
         history.replaceState(null, '', location.pathname);
     }
 
     //// init akhir
 }
+
+// --- I18N: render ulang teks dinamis saat bahasa diganti ---
+// (applyI18n() sudah menangani semua elemen data-i18n statis.)
+window.addEventListener('mynahwu:lang-changed', () => {
+    DAWUH_PLAYLIST = buildDawuhPlaylist();
+    updateRankUI();
+    updateMedalsUI();
+    updateGreetingUI(localStorage.getItem('mynahwu_user_name') || '');
+    checkSavedSessionUI();
+    applyEventSkin();
+    if (!getActiveEvent()) setRandomMarquee();
+    refreshLangGlobeUI();
+    refreshLangPickerUI();
+    // Bila prompt tawaran sedang tampil saat bahasa berubah di tempat lain,
+    // tulis ulang teksnya dalam bahasa aktif (atau sembunyikan bila tawaran
+    // sudah sama dengan bahasa aktif).
+    if (pendingOfferedLang) {
+        if (pendingOfferedLang === getLang()) hideLangPrompt(true);
+        else {
+            const text = document.getElementById('lang-prompt-text');
+            if (text) text.textContent = t('lang.prompt.offer', { lang: NATIVE_LANG_NAMES[pendingOfferedLang] || pendingOfferedLang });
+        }
+    }
+    const scb = document.getElementById('syarah-count-badge');
+    if (scb) scb.innerText = t('syarah.saved_count', { n: lastSyarahCount });
+    if (quizData && els.viewQuiz && els.viewQuiz.style.display !== 'none' && els.badgeLevel) {
+        els.badgeLevel.innerText = getLevelLabel(currentDatabase);
+    }
+});
 
 /// --------- ///
 if (document.readyState === 'loading') { 

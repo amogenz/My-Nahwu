@@ -13,6 +13,26 @@
     <meta name="publisher" content="Amogenz Lab">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <meta name="theme-color" content="#F2F2F7">
+    <script>
+    /* Splash anti-macet (v1.1.5): timer mulai di <head>, SEBELUM stylesheet &
+       script luar. Eksekusi script inline MENUNGGU stylesheet selesai, jadi
+       script di badan bisa tertunda bila font Google lambat — karena itu
+       timer dipasang di sini: sembunyi saat load + 1200ms ATAU paksa setelah
+       2500ms (polling sampai elemen splash ada), mana yang dulu.
+       PERBAIKAN 2 Des 2026: batas paksa 2500ms dihitung SEJAK NAVIGASI
+       DIMULAI (performance.now), bukan sejak parser sampai ke script ini —
+       di jaringan lambat HTML sendiri bisa tiba ~1 dtk, sehingga timer
+       "2500ms sejak parse" nyatanya menyembunyikan splash di ~3,5 dtk
+       (terukur live cold 3,1–3,5 dtk).
+       PERBAIKAN 2 (2 Des 2026): font Google dibuat non-blocking
+       (media=print + onload) — stylesheet render-blocking menahan parser
+       sebelum div splash (live cold div baru ter-parse 3,6–8,5 dtk, hide
+       8,7–30 dtk). Jendela polling diperpanjang ke 30 dtk (600x50ms). */
+    (function(){var done=false;function hide(){if(done)return;done=true;var s=document.getElementById('splash-screen');if(s)s.classList.add('hide');}
+    window.addEventListener('load',function(){setTimeout(hide,1200);});
+    var delay=Math.max(0,2500-(window.performance&&performance.now?performance.now():0));
+    setTimeout(function(){var n=0;var t=setInterval(function(){if(document.getElementById('splash-screen')){hide();clearInterval(t);}else if(++n>600){clearInterval(t);}},50);},delay);})();
+    </script>
     
     <link rel="canonical" href="https://nahwu.amogenz.my.id">
 
@@ -38,18 +58,67 @@
     <link rel="apple-touch-icon" href="https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Font Google NON-BLOCKING (perbaikan splash 2 Des 2026): stylesheet
+         render-blocking menahan eksekusi script inline sesudahnya (penyuntik
+         Phosphor) sehingga parser tak kunjung mencapai div splash di body —
+         live cold terukur div baru ter-parse di 3,6–8,5 dtk dan splash baru
+         hilang di 8,7–30 dtk. media="print" membuat CSS dimuat asinkron
+         (tidak menahan parser/script); onload mengembalikannya ke all.
+         font-display=swap di URL sudah menangani pergantian font. -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet"></noscript>
     
-    <!-- SCRIPTS -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-     <!-- UMAMI ANALYTICS TRACKER -->
-    <script defer src="https://cloud.umami.is/script.js" data-website-id="310f20f9-c0a5-4895-a38e-264b97f6a7d3"></script>
+    <!-- PHOSPHOR ICONS: hanya 3 bobot yang dipakai aplikasi (regular/bold/
+         fill — grep: ph- 21x, ph-bold 56x, ph-fill 67x; thin/light/duotone
+         TIDAK dipakai di mana pun). Loader unpkg menyuntik KEENAM CSS
+         (thin+light+duotone ~31 KB kabel, 3 request, woff2-nya tak pernah
+         dipakai). Ganti dengan penyuntik 3 bobot yang sama persis (jsdelivr
+         @2.1.2 — URL yang sama dengan yang dipakai loader), disuntik saat
+         DOMContentLoaded supaya tetap tidak menahan render seperti defer.
+         Perbaikan performa v1.1.5 #4. -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var h = document.getElementsByTagName('head')[0];
+        ['regular', 'bold', 'fill'].forEach(function (w) {
+            var l = document.createElement('link');
+            l.rel = 'stylesheet'; l.type = 'text/css';
+            l.href = 'https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/' + w + '/style.css';
+            h.appendChild(l);
+        });
+    });
+    </script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- UMAMI ANALYTICS TRACKER — dimuat SETELAH window load (perbaikan
+         performa v1.1.5 #7): defer tetap menahan event load (Umami 6,1 dtk,
+         Insights 8,5 dtk di sandbox). trackUmami() sudah aman bila
+         window.umami belum ada; event sebelum analytics dimuat tidak
+         tercatat — pengorbanan yang diterima demi load lebih cepat. -->
+    <script>
+    (function () {
+        function loadAnalytics() {
+            var u = document.createElement('script');
+            u.src = 'https://cloud.umami.is/script.js';
+            u.setAttribute('data-website-id', '310f20f9-c0a5-4895-a38e-264b97f6a7d3');
+            u.defer = true;
+            document.head.appendChild(u);
+            var v = document.createElement('script');
+            v.src = 'https://cdn.vercel-insights.com/v1/script.js';
+            v.defer = true;
+            document.head.appendChild(v);
+        }
+        function onLoad() {
+            if ('requestIdleCallback' in window) requestIdleCallback(loadAnalytics, { timeout: 5000 });
+            else loadAnalytics();
+        }
+        if (document.readyState === 'complete') onLoad();
+        else window.addEventListener('load', onLoad);
+    })();
+    </script>
 
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=6">
 
-    <!-- VERCEL WEB ANALYTICS -->
-    <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
+    <!-- (Vercel Web Analytics dimuat SETELAH window load — lihat blok
+         pemuat analitik di atas, perbaikan performa v1.1.5 #7.) -->
 
     <!-- STRUCTURED DATA (SCHEMA.ORG FOR GOOGLE & AI OVERVIEWS) -->
     <script type="application/ld+json">
@@ -116,7 +185,7 @@
     <!-- IOS FLOATING TOAST NOTIFICATION -->
     <div id="ios-toast" class="ios-toast">
         <i class="ph-bold ph-check-circle"></i>
-        <span id="toast-msg">Pengaturan tersimpan</span>
+        <span id="toast-msg" data-i18n="toast.saved">Pengaturan tersimpan</span>
     </div>
 
     <!-- FULLSCREEN SPLASH SCREEN WITH LOGO -->
@@ -128,15 +197,6 @@
             <div class="ios-spinner"></div>
         </div>
     </div>
-    <script>
-    /* Splash anti-macet (v1.1.4): sembunyikan splash dengan batas waktu
-       paksa 2500ms — JANGAN gantung ke window.load, karena load menunggu
-       semua host luar (font Google, unpkg, Umami, ibb, gstatic); satu host
-       nyangkut = splash muter selamanya walau sinyal bagus. */
-    (function(){var done=false;function hide(){if(done)return;done=true;var s=document.getElementById('splash-screen');if(s)s.classList.add('hide');}
-    window.addEventListener('load',function(){setTimeout(hide,1200);});
-    setTimeout(hide,2500);})();
-    </script>
 
     <div class="app-viewport">
         <!-- IOS LIGHT NAVBAR -->
@@ -153,9 +213,15 @@
                 </div>
             </div>
         </div>
-        <a href="https://amogenz.xyz" target="_blank" class="ios-globe-link" title="Web Amogenz">
-            <i class="ph ph-globe"></i>
-        </a>
+        <div class="nav-actions">
+            <button id="btn-lang-globe" class="ios-lang-globe-btn" type="button" title="Ganti bahasa" aria-label="Ganti bahasa" data-i18n-title="lang.globe.title">
+                <i class="ph ph-globe"></i>
+                <span class="lang-code-badge" id="lang-code-badge">ID</span>
+            </button>
+            <a href="https://amogenz.xyz" target="_blank" class="ios-globe-link" title="Web Amogenz" data-i18n-title="nav.amogenz_web">
+                <i class="ph ph-globe"></i>
+            </a>
+        </div>
     </div>
 </header>
 
@@ -170,17 +236,17 @@
                     <div class="ios-hero-header">
                         <div class="avatar-badge-wrapper">
                             <img src="https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp" alt="User PP" id="hero-avatar" class="hero-avatar">
-                            <span id="user-rank-pill" class="rank-pill-hero">PRAJURIT</span>
+                            <span id="user-rank-pill" class="rank-pill-hero" data-i18n="rank.prajurit">PRAJURIT</span>
                         </div>
-                        <h2 id="greeting-title">Assalamu'alaikum</h2>
-                        <p>Saya <b>Ammo</b>. Mari mengasah pemahaman I'rob dan kaidah kitab Nahwu Shorof secara interaktif.</p>
+                        <h2 id="greeting-title" data-i18n="hero.greeting">Assalamu'alaikum</h2>
+                        <p data-i18n-html="hero.subtitle">Saya <b>Ammo</b>. Mari mengasah pemahaman I'rob dan kaidah kitab Nahwu Shorof secara interaktif.</p>
                     </div>
 
                     <!-- MARQUEE TICKER BANNER HOME -->
                     <div class="ios-ticker-bar">
                         <div class="ticker-dot"></div>
                         <div class="ticker-viewport">
-                            <div class="ticker-content marquee-text">
+                            <div class="ticker-content marquee-text" data-i18n="dawuh.0">
                                 من تبحر فى علم النحو اهتدى الى كل العلوم - Barangsiapa mendalami ilmu Nahwu, akan mendapat petunjuk ke segala ilmu.
                             </div>
                         </div>
@@ -191,73 +257,73 @@
                         <div class="rsc-info">
                             <div class="rsc-icon"><i class="ph-fill ph-play-circle"></i></div>
                             <div class="rsc-text">
-                                <small>SOAL BELUM SELESAI</small>
+                                <small data-i18n="resume.unfinished">SOAL BELUM SELESAI</small>
                                 <h4 id="rsc-title">Imrithi · Level 2</h4>
                                 <p id="rsc-subtitle">Berhenti di Langkah 3</p>
                             </div>
                         </div>
                         <div class="rsc-actions">
-                            <button id="btn-resume-action" class="rsc-btn main">Lanjutkan</button>
-                            <button id="btn-discard-action" class="rsc-btn icon-only" title="Hapus Sesi"><i class="ph-bold ph-trash"></i></button>
+                            <button id="btn-resume-action" class="rsc-btn main" data-i18n="resume.continue">Lanjutkan</button>
+                            <button id="btn-discard-action" class="rsc-btn icon-only" title="Hapus Sesi" data-i18n-title="resume.delete_session"><i class="ph-bold ph-trash"></i></button>
                         </div>
                     </div>
                     <!-- INSET GROUPED SELECTOR -->
                     <div class="ios-inset-group">
-                        <div class="group-header">PILIH TINGKATAN KITAB</div>
+                        <div class="group-header" data-i18n="home.choose_level">PILIH TINGKATAN KITAB</div>
                         <div class="ios-grid-options">
                             <button class="ios-grid-item active" data-db="lv1">
                                 <i class="ph ph-book-open"></i>
-                                <span>Jurumiyah</span>
-                                <small>Level 1 · Pemula</small>
+                                <span>Jurumiyah</span data-i18n="level.lv1.name">
+                                <small data-i18n="level.lv1.desc">Level 1 · Pemula</small>
                             </button>
 
                             <button class="ios-grid-item" data-db="lv2">
                                 <i class="ph ph-books"></i>
-                                <span>Imrithi</span>
-                                <small>Level 2 · Menengah</small>
+                                <span>Imrithi</span data-i18n="level.lv2.name">
+                                <small data-i18n="level.lv2.desc">Level 2 · Menengah</small>
                             </button>
 
                             <button class="ios-grid-item" data-db="alfiyah-isim">
                                 <i class="ph ph-text-columns"></i>
-                                <span>Alfiyah Isim</span>
-                                <small>Lanjut · Isim</small>
+                                <span>Alfiyah Isim</span data-i18n="level.alfiyah_isim.name">
+                                <small data-i18n="level.alfiyah_isim.desc">Lanjut · Isim</small>
                             </button>
 
                             <button class="ios-grid-item" data-db="alfiyah-fiil">
                                 <i class="ph ph-lightning"></i>
-                                <span>Alfiyah Fi'il</span>
-                                <small>Lanjut · Fi'il</small>
+                                <span>Alfiyah Fi'il</span data-i18n="level.alfiyah_fiil.name">
+                                <small data-i18n="level.alfiyah_fiil.desc">Lanjut · Fi'il</small>
                             </button>
 
                             <button class="ios-grid-item full-span" data-db="shorof">
                                 <i class="ph ph-text-aa"></i>
-                                <span>Shorof</span>
-                                <small>Tashrif & I'lal</small>
+                                <span>Shorof</span data-i18n="level.shorof.name">
+                                <small data-i18n="level.shorof.desc">Tashrif & I'lal</small>
                             </button>
 
                             <button class="ios-grid-item" data-db="bina">
                                 <i class="ph ph-user-circle"></i>
-                                <span>Shorof bina</span>
-                                <small>Shorof · i'lal</small>
+                                <span>Shorof bina</span data-i18n="level.bina.name">
+                                <small data-i18n="level.bina.desc">Shorof · i'lal</small>
                             </button>
                             
                             <button class="ios-grid-item" data-db="tasrif">
                                 <i class="ph ph-hand-fist"></i>
-                                <span>Shorof tashrif</span>
-                                <small>Shorof · Fi'il</small>
+                                <span>Shorof tashrif</span data-i18n="level.tasrif.name">
+                                <small data-i18n="level.tasrif.desc">Shorof · Fi'il</small>
                             </button>
                             
                         </div>
                     </div>
 
-                    <button class="ios-btn-blue" id="btn-start">Mulai Belajar</button>
+                    <button class="ios-btn-blue" id="btn-start" data-i18n="home.start">Mulai Belajar</button>
                 </div>
 
                 <!-- VIEW LOADING SOAL -->
                 <div id="view-loading" class="ios-view-stack center-align" style="display: none;">
                     <img src="https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp" alt="Loading My Nahwu" class="loading-app-icon">
                     <div class="ios-spinner large"></div>
-                    <p class="loading-label">Menyiapkan Soal...</p>
+                    <p class="loading-label" data-i18n="quiz.preparing">Menyiapkan Soal...</p>
                 </div>
 
                 <!-- VIEW QUIZ -->
@@ -266,7 +332,7 @@
                     <div class="ios-top-nav-bar">
                         <button class="ios-nav-back" id="btn-back-home">
                             <i class="ph-bold ph-caret-left"></i>
-                            <span>Home</span>
+                            <span data-i18n="nav.home">Home</span>
                         </button>
 
                         <!-- GRUP KANAN: SCORE TRACKER + TOMBOL LAPOR -->
@@ -277,7 +343,7 @@
                             </div>
 
                             <!-- TOMBOL LAPOR TEPT DI BAWAH SCORE TRACKER -->
-                            <button id="btn-report-issue" class="quiz-report-btn">
+                            <button id="btn-report-issue" class="quiz-report-btn" data-i18n="quiz.report_issue">
                                 <i class="ph-bold ph-warning-circle"></i> Laporkan Soal
                             </button>
                         </div>
@@ -288,8 +354,8 @@
                     <div class="quiz-user-badge-bar">
                         <img src="https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp" alt="User PP" id="quiz-user-avatar" class="quiz-user-avatar">
                         <div class="quiz-user-meta">
-                            <span id="quiz-user-name" class="quiz-user-name">Pengguna My Nahwu</span>
-                            <span id="quiz-user-rank" class="quiz-user-rank-tag">PRAJURIT</span>
+                            <span id="quiz-user-name" class="quiz-user-name" data-i18n="user.default_name">Pengguna My Nahwu</span>
+                            <span id="quiz-user-rank" class="quiz-user-rank-tag" data-i18n="rank.prajurit">PRAJURIT</span>
                         </div>
                     </div>
 
@@ -297,7 +363,7 @@
                     <div class="ios-ticker-bar quiz-ticker">
                         <div class="ticker-dot"></div>
                         <div class="ticker-viewport">
-                            <div class="ticker-content marquee-text">
+                            <div class="ticker-content marquee-text" data-i18n="dawuh.0">
                                 من تبحر فى علم النحو اهتدى الى كل العلوم - Barangsiapa mendalami ilmu Nahwu, akan mendapat petunjuk ke segala ilmu.
                             </div>
                         </div>
@@ -305,21 +371,21 @@
 
                     <div class="ios-card-sheet">
                         <div class="sheet-top">
-                            <span id="badge-level" class="ios-pill-level">Jurumiyah</span>
+                            <span id="badge-level" class="ios-pill-level" data-i18n="level.lv1.name">Jurumiyah</span>
                             <span id="badge-step" class="ios-pill-step">LANGKAH 1</span>
                         </div>
 
                         <!-- INDIKATOR JIKA PERNAH SALAH -->
                         <div id="history-warning" class="ios-history-alert" style="display: none;">
                             <i class="ph-bold ph-warning-circle"></i>
-                            <span>Kamu pernah salah pada langkah ini sebelumnya.</span>
+                            <span data-i18n="quiz.history_warning">Kamu pernah salah pada langkah ini sebelumnya.</span>
                         </div>
                         
-                        <div id="ctx-sentence" class="quiz-sentence-context">Memuat...</div>
-                        <div id="ctx-word" class="quiz-target-arabic">...</div>
+                        <div id="ctx-sentence" class="quiz-sentence-context" data-i18n="quiz.loading_sentence">Memuat...</div>
+                        <div id="ctx-word" class="quiz-target-arabic" data-i18n="quiz.loading_word">...</div>
                         
                         <div class="quiz-prompt">
-                            <p id="question-text">Memuat pertanyaan...</p>
+                            <p id="question-text" data-i18n="quiz.loading_question">Memuat pertanyaan...</p>
                         </div>
 
                         <div id="options-container" class="ios-options-list"></div>
@@ -331,15 +397,15 @@
             <!-- PAGE 2: KARTU PRESTASI & MEDALI -->
             <div id="page-kartu" class="page-content">
                 <div class="ios-view-stack">
-                    <h2 class="ios-page-title">Pencapaian & Koleksi</h2>
+                    <h2 class="ios-page-title" data-i18n="kartu.title">Pencapaian & Koleksi</h2>
 
                     <!-- IOS SEGMENTED CONTROL SWITCH -->
                     <div class="ios-segmented-control">
-                        <button class="segmented-item active" id="tab-switch-pangkat" data-target="section-pangkat">
+                        <button class="segmented-item active" id="tab-switch-pangkat" data-target="section-pangkat" data-i18n="kartu.rank_tab">
                             <i class="ph-fill ph-shield"></i> Pangkat Utama
                         </button>
                         <button class="segmented-item" id="tab-switch-medali" data-target="section-medali">
-                            <i class="ph-fill ph-medal"></i> Medali (<span id="unlocked-count-label">0</span>/17)
+                            <i class="ph-fill ph-medal"></i> <span data-i18n="kartu.medals_tab">Medali</span> (<span id="unlocked-count-label">0</span>/17)
                         </button>
                     </div>
 
@@ -349,8 +415,8 @@
                         <div class="rank-progress-card">
                             <div class="rpc-top">
                                 <div>
-                                    <small>PANGKAT SAAT INI</small>
-                                    <h3 id="badge-page-rank-title" class="rank-title-svg">PRAJURIT</h3>
+                                    <small data-i18n="kartu.current_rank">PANGKAT SAAT INI</small>
+                                    <h3 id="badge-page-rank-title" class="rank-title-svg" data-i18n="rank.prajurit">PRAJURIT</h3>
                                 </div>
                                 <span id="badge-page-score-pill" class="rpc-score-pill">0 Jawaban Benar</span>
                             </div>
@@ -362,7 +428,7 @@
 
                         <!-- LIST BADGE PANGKAT -->
                         <div class="ios-inset-group">
-                            <div class="group-header">DAFTAR TINGKATAN PANGKAT</div>
+                            <div class="group-header" data-i18n="kartu.rank_list">DAFTAR TINGKATAN PANGKAT</div>
                             <div class="badges-grid-list">
                                 
                                 <!-- BADGE 1: KAISAR -->
@@ -370,11 +436,11 @@
                                     <div class="bic-left">
                                         <div class="bic-icon-box" id="bic-icon-kaisar"></div>
                                         <div class="bic-text">
-                                            <h4>Kaisar</h4>
-                                            <p>100+ Jawaban Benar</p>
+                                            <h4 data-i18n="rank.kaisar">Kaisar</h4>
+                                            <p data-i18n="rank.range.kaisar">100+ Jawaban Benar</p>
                                         </div>
                                     </div>
-                                    <span class="bic-status locked"><i class="ph-bold ph-lock"></i> Terkunci</span>
+                                    <span class="bic-status locked" data-i18n="common.locked"><i class="ph-bold ph-lock"></i> Terkunci</span>
                                 </div>
 
                                 <!-- BADGE 2: PANGLIMA BESAR -->
@@ -382,11 +448,11 @@
                                     <div class="bic-left">
                                         <div class="bic-icon-box" id="bic-icon-panglima"></div>
                                         <div class="bic-text">
-                                            <h4>Panglima Besar</h4>
-                                            <p>50 - 99 Jawaban Benar</p>
+                                            <h4 data-i18n="rank.panglima">Panglima Besar</h4>
+                                            <p data-i18n="rank.range.panglima">50 - 99 Jawaban Benar</p>
                                         </div>
                                     </div>
-                                    <span class="bic-status locked"><i class="ph-bold ph-lock"></i> Terkunci</span>
+                                    <span class="bic-status locked" data-i18n="common.locked"><i class="ph-bold ph-lock"></i> Terkunci</span>
                                 </div>
 
                                 <!-- BADGE 3: JENDRAL -->
@@ -394,11 +460,11 @@
                                     <div class="bic-left">
                                         <div class="bic-icon-box" id="bic-icon-jendral"></div>
                                         <div class="bic-text">
-                                            <h4>Jendral</h4>
-                                            <p>20 - 49 Jawaban Benar</p>
+                                            <h4 data-i18n="rank.jendral">Jendral</h4>
+                                            <p data-i18n="rank.range.jendral">20 - 49 Jawaban Benar</p>
                                         </div>
                                     </div>
-                                    <span class="bic-status locked"><i class="ph-bold ph-lock"></i> Terkunci</span>
+                                    <span class="bic-status locked" data-i18n="common.locked"><i class="ph-bold ph-lock"></i> Terkunci</span>
                                 </div>
 
                                 <!-- BADGE 4: PRAJURIT -->
@@ -406,11 +472,11 @@
                                     <div class="bic-left">
                                         <div class="bic-icon-box" id="bic-icon-prajurit"></div>
                                         <div class="bic-text">
-                                            <h4>Prajurit</h4>
-                                            <p>0 - 19 Jawaban Benar</p>
+                                            <h4 data-i18n="rank.prajurit">Prajurit</h4>
+                                            <p data-i18n="rank.range.prajurit">0 - 19 Jawaban Benar</p>
                                         </div>
                                     </div>
-                                    <span class="bic-status unlocked"><i class="ph-bold ph-check"></i> Terbuka</span>
+                                    <span class="bic-status unlocked" data-i18n="common.unlocked"><i class="ph-bold ph-check"></i> Terbuka</span>
                                 </div>
 
                             </div>
@@ -420,8 +486,8 @@
                     <!-- SUB-SECTION 2: KOLEKSI 17 MEDALI NUSANTARA -->
                     <div id="section-medali" class="segmented-section" style="display: none;">
                         <div class="ios-inset-group">
-                            <div class="group-header">KOLEKSI MEDALI NUSANTARA</div>
-                            <p class="section-sub-desc">Ketuk medali untuk melihat detail filosofi dan syarat pembukaannya.</p>
+                            <div class="group-header" data-i18n="kartu.medals_collection">KOLEKSI MEDALI NUSANTARA</div>
+                            <p class="section-sub-desc" data-i18n="kartu.medals_hint">Ketuk medali untuk melihat detail filosofi dan syarat pembukaannya.</p>
 
                             <!-- COMPACT GRID TILES (3 KOLOM) -->
                             <div class="medals-compact-grid">
@@ -429,84 +495,84 @@
                                 <!-- 1. Prasasti Yupa -->
                                 <div class="medal-tile locked" data-medal-id="prasasti_yupa">
                                     <div class="mt-icon-box"><i class="ph-fill ph-scroll"></i></div>
-                                    <span class="mt-title">Prasasti Yupa</span>
+                                    <span class="mt-title" data-i18n="medal.prasasti_yupa.short">Prasasti Yupa</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 2. Sumpah Palapa -->
                                 <div class="medal-tile locked" data-medal-id="sumpah_palapa">
                                     <div class="mt-icon-box"><i class="ph-fill ph-hand-fist"></i></div>
-                                    <span class="mt-title">Sumpah Palapa</span>
+                                    <span class="mt-title" data-i18n="medal.sumpah_palapa.short">Sumpah Palapa</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 3. Benteng Somba Opu -->
                                 <div class="medal-tile locked" data-medal-id="benteng_somba_opu">
                                     <div class="mt-icon-box"><i class="ph-fill ph-castle-turret"></i></div>
-                                    <span class="mt-title">Somba Opu</span>
+                                    <span class="mt-title" data-i18n="medal.benteng_somba_opu.short">Somba Opu</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 4. Laskar Diponegoro -->
                                 <div class="medal-tile locked" data-medal-id="laskar_diponegoro">
                                     <div class="mt-icon-box"><i class="ph-fill ph-horse"></i></div>
-                                    <span class="mt-title">Diponegoro</span>
+                                    <span class="mt-title" data-i18n="medal.laskar_diponegoro.short">Diponegoro</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 5. Candi Borobudur -->
                                 <div class="medal-tile locked" data-medal-id="candi_borobudur">
                                     <div class="mt-icon-box"><i class="ph-fill ph-stack"></i></div>
-                                    <span class="mt-title">Borobudur</span>
+                                    <span class="mt-title" data-i18n="medal.candi_borobudur.short">Borobudur</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 6. Jembatan Ampera -->
                                 <div class="medal-tile locked" data-medal-id="jembatan_ampera">
                                     <div class="mt-icon-box"><i class="ph-fill ph-bridge"></i></div>
-                                    <span class="mt-title">Ampera</span>
+                                    <span class="mt-title" data-i18n="medal.jembatan_ampera.short">Ampera</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 7. Puncak Rinjani -->
                                 <div class="medal-tile locked" data-medal-id="puncak_rinjani">
                                     <div class="mt-icon-box"><i class="ph-fill ph-mountains"></i></div>
-                                    <span class="mt-title">Rinjani</span>
+                                    <span class="mt-title" data-i18n="medal.puncak_rinjani.short">Rinjani</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 8. Laksamana Malahayati -->
                                 <div class="medal-tile locked" data-medal-id="laksamana_malahayati">
                                     <div class="mt-icon-box"><i class="ph-fill ph-anchor"></i></div>
-                                    <span class="mt-title">Malahayati</span>
+                                    <span class="mt-title" data-i18n="medal.laksamana_malahayati.short">Malahayati</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 9. Sultan Hasanuddin -->
                                 <div class="medal-tile locked" data-medal-id="sultan_hasanuddin">
                                     <div class="mt-icon-box"><i class="ph-fill ph-crown"></i></div>
-                                    <span class="mt-title">Hasanuddin</span>
+                                    <span class="mt-title" data-i18n="medal.sultan_hasanuddin.short">Hasanuddin</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 10. Api Nan Tak Kunjung Padam -->
                                 <div class="medal-tile locked" data-medal-id="api_nan_tak_kunjung_padam">
                                     <div class="mt-icon-box"><i class="ph-fill ph-fire"></i></div>
-                                    <span class="mt-title">Api Abadi</span>
+                                    <span class="mt-title" data-i18n="medal.api_nan_tak_kunjung_padam.short">Api Abadi</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 11. Ksatria Majapahit -->
                                 <div class="medal-tile locked" data-medal-id="ksatria_majapahit">
                                     <div class="mt-icon-box"><i class="ph-fill ph-shield-checkered"></i></div>
-                                    <span class="mt-title">Majapahit</span>
+                                    <span class="mt-title" data-i18n="medal.ksatria_majapahit.short">Majapahit</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 12. Garda Nusantara -->
                                 <div class="medal-tile locked" data-medal-id="garda_nusantara">
                                     <div class="mt-icon-box"><i class="ph-fill ph-shield-star"></i></div>
-                                    <span class="mt-title">Garda</span>
+                                    <span class="mt-title" data-i18n="medal.garda_nusantara.short">Garda</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
@@ -515,35 +581,35 @@
     <div class="mt-icon-box">
         <!-- SVG di-render otomatis oleh JavaScript -->
     </div>
-    <span class="mt-title">Nusantara</span>
+    <span class="mt-title" data-i18n="medal.nusantara.short">Nusantara</span>
     <i class="ph-bold ph-lock mt-lock"></i>
 </div>
 
                                 <!-- 14. Monumen Nasional -->
                                 <div class="medal-tile locked" data-medal-id="monumen_nasional">
                                     <div class="mt-icon-box"><i class="ph-fill ph-lighthouse"></i></div>
-                                    <span class="mt-title">Monas</span>
+                                    <span class="mt-title" data-i18n="medal.monumen_nasional.short">Monas</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 15. Pesona Raja Ampat -->
                                 <div class="medal-tile locked" data-medal-id="pesona_raja_ampat">
                                     <div class="mt-icon-box"><i class="ph-fill ph-waves"></i></div>
-                                    <span class="mt-title">Raja Ampat</span>
+                                    <span class="mt-title" data-i18n="medal.pesona_raja_ampat.short">Raja Ampat</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 16. Garuda Pancasila -->
                                 <div class="medal-tile locked" data-medal-id="garuda_pancasila">
                                     <div class="mt-icon-box"><i class="ph-fill ph-bird"></i></div>
-                                    <span class="mt-title">Garuda</span>
+                                    <span class="mt-title" data-i18n="medal.garuda_pancasila.short">Garuda</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
                                 <!-- 17. Wali Sanga -->
                                 <div class="medal-tile locked" data-medal-id="wali_sanga">
                                     <div class="mt-icon-box"><i class="ph-fill ph-compass"></i></div>
-                                    <span class="mt-title">Wali Sanga</span>
+                                    <span class="mt-title" data-i18n="medal.wali_sanga.short">Wali Sanga</span>
                                     <i class="ph-bold ph-lock mt-lock"></i>
                                 </div>
 
@@ -557,7 +623,7 @@
 <!-- PAGE 2.5: SYARAH (DI ANTARA KARTU DAN INFO) -->
 <div id="page-syarah" class="page-content">
     <div class="ios-view-stack">
-        <h2 class="ios-page-title">Syarah & Riwayat</h2>
+        <h2 class="ios-page-title" data-i18n="syarah.title">Syarah & Riwayat</h2>
 
         <!-- BANNER CTA REDIRECT NAHWU OS -->
         <div class="ios-syarah-cta">
@@ -566,12 +632,12 @@
                     <i class="ph-fill ph-sparkle"></i>
                 </div>
                 <div class="cta-text">
-                    <h4>Analisis AI Syarah</h4>
-                    <p>Ingin mensyarahi lafadz baru? Gunakan AI di Nahwu OS.</p>
+                    <h4 data-i18n="syarah.ai_title">Analisis AI Syarah</h4>
+                    <p data-i18n="syarah.ai_desc">Ingin mensyarahi lafadz baru? Gunakan AI di Nahwu OS.</p>
                 </div>
             </div>
             <a href="https://nahwu.amogenz.xyz/?tab=syarah" target="_blank" class="ios-cta-btn">
-                <span>Buka AI</span>
+                <span data-i18n="syarah.open_ai">Buka AI</span>
                 <i class="ph-bold ph-arrow-square-out"></i>
             </a>
         </div>
@@ -579,7 +645,7 @@
         <!-- MAIN VIEW: GRID RIWAYAT FIREBASE -->
         <div id="syarah-main-view" class="ios-inset-group">
             <div class="syarah-group-header">
-                <span class="group-header">RIWAYAT TERSIMPAN</span>
+                <span class="group-header" data-i18n="syarah.saved_history">RIWAYAT TERSIMPAN</span>
                 <span id="syarah-count-badge" class="syarah-count-badge">0 Tersimpan</span>
             </div>
             
@@ -590,13 +656,13 @@
         <div id="syarah-detail-view" style="display: none;">
             <button id="btn-back-syarah" class="ios-nav-back" style="margin-bottom: 12px;">
                 <i class="ph-bold ph-caret-left"></i>
-                <span>Kembali ke Riwayat</span>
+                <span data-i18n="syarah.back_to_history">Kembali ke Riwayat</span>
             </button>
 
             <div class="ios-card-sheet">
                 <div class="syarah-detail-header">
                     <h3 id="syarah-detail-title" class="syarah-arabic-title">-</h3>
-                    <button id="btn-copy-syarah-detail" class="ios-copy-btn">
+                    <button id="btn-copy-syarah-detail" class="ios-copy-btn" data-i18n="common.copy">
                         <i class="ph-bold ph-copy"></i> Salin
                     </button>
                 </div>
@@ -611,11 +677,11 @@
             <!-- PAGE 3: INFO & SETTINGS -->
             <div id="page-info" class="page-content">
                 <div class="ios-view-stack">
-                    <h2 class="ios-page-title">Pengaturan</h2>
+                    <h2 class="ios-page-title" data-i18n="settings.title">Pengaturan</h2>
 
                     <!-- SETTINGS LIST -->
                     <div class="ios-inset-group">
-                        <div class="group-header">PENGATURAN UMUM</div>
+                        <div class="group-header" data-i18n="settings.general">PENGATURAN UMUM</div>
                         <div class="ios-inset-list">
                             <div class="list-item">
                                 <div class="item-left">
@@ -623,8 +689,8 @@
                                         <i class="ph-fill ph-speaker-high"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Suara Efek</span>
-                                        <small>Audio saat menjawab soal</small>
+                                        <span data-i18n="settings.sound">Suara Efek</span>
+                                        <small data-i18n="settings.sound_desc">Audio saat menjawab soal</small>
                                     </div>
                                 </div>
                                 <label class="ios-switch">
@@ -632,12 +698,28 @@
                                     <span class="switch-slider"></span>
                                 </label>
                             </div>
+                            <div class="list-item">
+                                <div class="item-left">
+                                    <div class="item-icon-box green">
+                                        <i class="ph-fill ph-translate"></i>
+                                    </div>
+                                    <div class="item-label">
+                                        <span data-i18n="settings.language">Bahasa / Language</span>
+                                        <small data-i18n="settings.language.desc">Bahasa antarmuka aplikasi</small>
+                                    </div>
+                                </div>
+                                <select id="lang-select" class="ios-input-text" style="width:auto;min-width:170px">
+                                    <option value="id" data-i18n="settings.language.id">Bahasa Indonesia</option>
+                                    <option value="en" data-i18n="settings.language.en">English</option>
+                                    <option value="ar">العربية</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
                     <!-- SETTINGS PERSONALIZE -->
                     <div class="ios-inset-group" style="margin-top: 6px;">
-                        <div class="group-header">PERSONALISASI PROFIL & WALLPAPER</div>
+                        <div class="group-header" data-i18n="settings.personalize">PERSONALISASI PROFIL & WALLPAPER</div>
                         <div class="ios-inset-list">
                             
                             <!-- NAMA PANGGILAN -->
@@ -647,13 +729,13 @@
                                         <i class="ph-fill ph-user-circle"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Nama Panggilan</span>
-                                        <small>Tampil di profil & kartu rapor</small>
+                                        <span data-i18n="settings.nickname">Nama Panggilan</span>
+                                        <small data-i18n="settings.nickname_desc">Tampil di profil & kartu rapor</small>
                                     </div>
                                 </div>
                                 <div class="input-save-group">
-                                    <input type="text" id="user-name-input" class="ios-input-text" placeholder="Ketik nama kamu..." maxlength="18">
-                                    <button id="btn-save-name" class="ios-btn-pill-save">Simpan</button>
+                                    <input type="text" id="user-name-input" class="ios-input-text" placeholder="Ketik nama kamu..." data-i18n-ph="settings.nickname_ph" maxlength="18">
+                                    <button id="btn-save-name" class="ios-btn-pill-save" data-i18n="common.save">Simpan</button>
                                 </div>
                             </div>
 
@@ -664,17 +746,17 @@
                                         <i class="ph-fill ph-camera"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Foto Profil (PP)</span>
-                                        <small>Ubah foto profil pengguna</small>
+                                        <span data-i18n="settings.profile_photo">Foto Profil (PP)</span>
+                                        <small data-i18n="settings.profile_photo_desc">Ubah foto profil pengguna</small>
                                     </div>
                                 </div>
                                 <div class="ios-action-grid">
-                                    <label for="pp-upload-input" class="ios-pill-btn">
+                                    <label for="pp-upload-input" class="ios-pill-btn" data-i18n="settings.upload_pp">
                                         <i class="ph-bold ph-upload-simple"></i> Upload PP
                                     </label>
                                     <input type="file" id="pp-upload-input" accept="image/*" style="display:none;">
                                     
-                                    <button id="btn-reset-pp" class="ios-pill-btn danger">
+                                    <button id="btn-reset-pp" class="ios-pill-btn danger" data-i18n="settings.reset_pp">
                                         <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset PP
                                     </button>
                                 </div>
@@ -687,17 +769,17 @@
                                         <i class="ph-fill ph-image"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Wallpaper Latar</span>
-                                        <small>Foto dari galeri HP kamu</small>
+                                        <span data-i18n="settings.wallpaper">Wallpaper Latar</span>
+                                        <small data-i18n="settings.wallpaper_desc">Foto dari galeri HP kamu</small>
                                     </div>
                                 </div>
                                 <div class="ios-action-grid">
-                                    <label for="bg-upload-input" class="ios-pill-btn">
+                                    <label for="bg-upload-input" class="ios-pill-btn" data-i18n="settings.choose_bg">
                                         <i class="ph-bold ph-image-square"></i> Pilih Latar
                                     </label>
                                     <input type="file" id="bg-upload-input" accept="image/*" style="display:none;">
                                     
-                                    <button id="btn-reset-bg" class="ios-pill-btn danger">
+                                    <button id="btn-reset-bg" class="ios-pill-btn danger" data-i18n="settings.reset_bg">
                                         <i class="ph-bold ph-trash"></i> Reset Latar
                                     </button>
                                 </div>
@@ -710,15 +792,15 @@
                                         <i class="ph-fill ph-palette"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Warna Aksen Aplikasi</span>
-                                        <small>Pilih warna tombol & indikator</small>
+                                        <span data-i18n="settings.accent">Warna Aksen Aplikasi</span>
+                                        <small data-i18n="settings.accent_desc">Pilih warna tombol & indikator</small>
                                     </div>
                                 </div>
                                 <div class="accent-color-picker">
-                                    <button class="color-dot blue active" data-color="#007AFF" title="System Blue"></button>
-                                    <button class="color-dot green" data-color="#34C759" title="Emerald Green"></button>
-                                    <button class="color-dot purple" data-color="#AF52DE" title="Indigo Purple"></button>
-                                    <button class="color-dot orange" data-color="#FF9500" title="Sunset Orange"></button>
+                                    <button class="color-dot blue active" data-color="#007AFF" title="System Blue" data-i18n-title="settings.color_blue"></button>
+                                    <button class="color-dot green" data-color="#34C759" title="Emerald Green" data-i18n-title="settings.color_green"></button>
+                                    <button class="color-dot purple" data-color="#AF52DE" title="Indigo Purple" data-i18n-title="settings.color_purple"></button>
+                                    <button class="color-dot orange" data-color="#FF9500" title="Sunset Orange" data-i18n-title="settings.color_orange"></button>
                                 </div>
                             </div>
 
@@ -729,8 +811,8 @@
                                         <i class="ph-fill ph-sliders"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Kegelapan Lapisan Wallpaper</span>
-                                        <small>Makin kecil, wallpaper makin terang</small>
+                                        <span data-i18n="settings.bg_darkness">Kegelapan Lapisan Wallpaper</span>
+                                        <small data-i18n="settings.bg_darkness_desc">Makin kecil, wallpaper makin terang</small>
                                     </div>
                                 </div>
                                 <div class="ios-slider-box">
@@ -746,8 +828,8 @@
                                         <i class="ph-fill ph-drop"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Efek Blur Kartu (Frosted Glass)</span>
-                                        <small>Set ke 0px agar wallpaper tembus jernih</small>
+                                        <span data-i18n="settings.card_blur">Efek Blur Kartu (Frosted Glass)</span>
+                                        <small data-i18n="settings.card_blur_desc">Set ke 0px agar wallpaper tembus jernih</small>
                                     </div>
                                 </div>
                                 <div class="ios-slider-box">
@@ -763,15 +845,15 @@
                                         <i class="ph-fill ph-paint-brush-broad"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Preset Latar Belakang</span>
-                                        <small>Pilih warna gradasi iOS</small>
+                                        <span data-i18n="settings.preset_bg">Preset Latar Belakang</span>
+                                        <small data-i18n="settings.preset_bg_desc">Pilih warna gradasi iOS</small>
                                     </div>
                                 </div>
                                 <div class="preset-bg-picker">
-                                    <button class="preset-dot default active" data-bg="default" title="Default iOS"></button>
-                                    <button class="preset-dot gradient-1" data-bg="linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%)" title="Sky Blue"></button>
-                                    <button class="preset-dot gradient-2" data-bg="linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)" title="Soft Purple"></button>
-                                    <button class="preset-dot gradient-3" data-bg="linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)" title="Peach Pink"></button>
+                                    <button class="preset-dot default active" data-bg="default" title="Default iOS" data-i18n-title="settings.preset_default"></button>
+                                    <button class="preset-dot gradient-1" data-bg="linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%)" title="Sky Blue" data-i18n-title="settings.preset_sky"></button>
+                                    <button class="preset-dot gradient-2" data-bg="linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%)" title="Soft Purple" data-i18n-title="settings.preset_purple"></button>
+                                    <button class="preset-dot gradient-3" data-bg="linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%)" title="Peach Pink" data-i18n-title="settings.preset_peach"></button>
                                 </div>
                             </div>
                         </div>
@@ -779,7 +861,7 @@
 
                     <!-- INTEGRASI AKUN AMOGENZ (Fase 1) -->
                     <div class="ios-inset-group" style="margin-top: 6px;">
-                        <div class="group-header">INTEGRASI</div>
+                        <div class="group-header" data-i18n="settings.integration">INTEGRASI</div>
                         <div class="ios-inset-list">
                             <!-- AKUN AKSARA -->
                             <div class="list-item column">
@@ -788,21 +870,21 @@
                                         <img src="data:image/webp;base64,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" alt="Logo Aksara" class="aksara-row-logo">
                                     </div>
                                     <div class="item-label">
-                                        <span>Aksara</span>
-                                        <small id="aksara-status-text">Belum terhubung ke Akun AMOGENZ</small>
+                                        <span data-i18n="login.aksara">Aksara</span>
+                                        <small id="aksara-status-text" data-i18n="login.status.not_linked">Belum terhubung ke Akun AMOGENZ</small>
                                     </div>
                                 </div>
                                 <!-- Belum terhubung -->
                                 <div id="aksara-login-box" class="aksara-box">
-                                    <button id="btn-amogenz-login" class="aksara-btn-login">
+                                    <button id="btn-amogenz-login" class="aksara-btn-login" data-i18n="login.sign_in">
                                         <i class="ph-bold ph-sign-in"></i> Masuk dengan AMOGENZ
                                     </button>
-                                    <p class="aksara-note">Login memakai Akun AMOGENZ. My Nahwu tidak pernah menerima sandi kamu.</p>
+                                    <p class="aksara-note" data-i18n="login.sign_in_note">Login memakai Akun AMOGENZ. My Nahwu tidak pernah menerima sandi kamu.</p>
                                 </div>
                                 <!-- Sudah terhubung: kartu Akun AMOGENZ ala Pusat Akun -->
                                 <div id="aksara-linked-box" class="aksara-box" hidden>
                                     <div class="amgz-account-card">
-                                        <img id="aksara-linked-avatar" class="amgz-avatar" alt="Foto profil Akun AMOGENZ" hidden>
+                                        <img id="aksara-linked-avatar" class="amgz-avatar" alt="Foto profil Akun AMOGENZ" data-i18n-alt="login.account_avatar_alt" hidden>
                                         <span id="aksara-linked-avatar-fallback" class="amgz-avatar-fallback" aria-hidden="true">A</span>
                                         <div class="amgz-account-meta">
                                             <span id="aksara-linked-name" class="aksara-linked-name">—</span>
@@ -810,24 +892,24 @@
                                             <small id="aksara-linked-email" class="amgz-account-email" hidden></small>
                                         </div>
                                     </div>
-                                    <p class="aksara-note amgz-account-desc">Akun AMOGENZ — Satu akun untuk semua layanan AMOGENZ.</p>
+                                    <p class="aksara-note amgz-account-desc" data-i18n="login.account_desc">Akun AMOGENZ — Satu akun untuk semua layanan AMOGENZ.</p>
                                     <p class="aksara-note" id="aksara-linked-since" hidden></p>
-                                    <a class="amgz-manage-link" href="https://account.amogenz.xyz" target="_blank" rel="noopener">Kelola di portal Akun AMOGENZ</a>
+                                    <a class="amgz-manage-link" href="https://account.amogenz.xyz" target="_blank" rel="noopener" data-i18n="login.manage_account">Kelola di portal Akun AMOGENZ</a>
                                     <div class="aksara-linked-rank" id="aksara-linked-rank">—</div>
                                     <div class="aksara-show-row">
-                                        <span class="aksara-show-label">Tampilkan di profil Aksara</span>
+                                        <span class="aksara-show-label" data-i18n="login.show_in_profile">Tampilkan di profil Aksara</span>
                                         <label class="ios-switch">
                                             <input type="checkbox" id="aksara-show-toggle" checked>
                                             <span class="switch-slider"></span>
                                         </label>
                                     </div>
-                                    <button id="btn-aksara-sync" class="aksara-btn-sync">
+                                    <button id="btn-aksara-sync" class="aksara-btn-sync" data-i18n="login.sync_now">
                                         <i class="ph-bold ph-arrows-clockwise"></i> Sinkronkan sekarang
                                     </button>
-                                    <button id="btn-aksara-disconnect" class="ios-pill-btn danger aksara-disconnect">
+                                    <button id="btn-aksara-disconnect" class="ios-pill-btn danger aksara-disconnect" data-i18n="login.disconnect">
                                         <i class="ph-bold ph-link-break"></i> Putuskan koneksi
                                     </button>
-                                    <p class="aksara-note" id="aksara-sync-note">Masuk dengan Akun AMOGENZ untuk menautkan pencapaian ke profil Aksara.</p>
+                                    <p class="aksara-note" id="aksara-sync-note" data-i18n="login.note.sign_in">Masuk dengan Akun AMOGENZ untuk menautkan pencapaian ke profil Aksara.</p>
                                 </div>
                             </div>
                         </div>
@@ -835,7 +917,7 @@
 
                     <!-- PENYIMPANAN CACHE & RESET DATA -->
                     <div class="ios-inset-group" style="margin-top: 6px;">
-                        <div class="group-header">PENYIMPANAN & PEMBERSIHAN MEMORI</div>
+                        <div class="group-header" data-i18n="settings.storage_title">PENYIMPANAN & PEMBERSIHAN MEMORI</div>
                         <div class="ios-inset-list">
                             <div class="list-item">
                                 <div class="item-left">
@@ -843,15 +925,15 @@
                                         <i class="ph-fill ph-hard-drive"></i>
                                     </div>
                                     <div class="item-label">
-                                        <span>Penggunaan Memori Lokal</span>
-                                        <small>Total ukuran data tersimpan</small>
+                                        <span data-i18n="settings.storage_usage">Penggunaan Memori Lokal</span>
+                                        <small data-i18n="settings.storage_usage_desc">Total ukuran data tersimpan</small>
                                     </div>
                                 </div>
                                 <span id="storage-size-val" class="storage-size-badge">0.00 KB</span>
                             </div>
 
                             <div class="list-item">
-                                <button id="btn-clear-cache" class="ios-btn-danger-full">
+                                <button id="btn-clear-cache" class="ios-btn-danger-full" data-i18n="settings.clear_cache">
                                     <i class="ph-bold ph-trash"></i> Hapus Cache & Reset Data
                                 </button>
                             </div>
@@ -859,14 +941,14 @@
                     </div>
 
                     <div class="ios-inset-group" style="margin-top: 6px;">
-                        <div class="group-header">KOMUNITAS & DISKUSI</div>
+                        <div class="group-header" data-i18n="settings.community">KOMUNITAS & DISKUSI</div>
                         <div class="ios-inset-list">
                             <a href="https://www.instagram.com/amogenz" target="_blank" class="list-item link">
                                 <div class="item-left">
                                     <div class="item-icon-box purple">
                                         <i class="ph-fill ph-instagram-logo"></i>
                                     </div>
-                                    <span class="item-title">Instagram Developer</span>
+                                    <span class="item-title" data-i18n="settings.instagram_dev">Instagram Developer</span>
                                 </div>
                                 <i class="ph-bold ph-caret-right arrow-icon"></i>
                             </a>
@@ -876,7 +958,7 @@
                                     <div class="item-icon-box green">
                                         <i class="ph-fill ph-chats-circle"></i>
                                     </div>
-                                    <span class="item-title">Grup Masukan My Nahwu</span>
+                                    <span class="item-title" data-i18n="settings.feedback_group">Grup Masukan My Nahwu</span>
                                 </div>
                                 <i class="ph-bold ph-caret-right arrow-icon"></i>
                             </a>
@@ -886,7 +968,7 @@
                                         <!-- LOGO FOOTER TAMBAHAN -->
                                         
                     <div class="footer-logo-wrapper">
-                        <img src="https://i.ibb.co.com/7tGfxJ8z/in.webp" alt="Brand Logo" class="footer-logo">
+                        <img src="https://i.ibb.co.com/7tGfxJ8z/in.webp" alt="Brand Logo" class="footer-logo" loading="lazy">
                         
                         <!-- Area Klik Kiri -> @maoshidana20 -->
                         <a href="https://instagram.com/maqoshidana20" target="_blank" class="logo-click-area left" title="Instagram @maoshidana20"></a>
@@ -895,7 +977,7 @@
                         <a href="https://instagram.com/amogenz" target="_blank" class="logo-click-area right" title="Instagram @amogenz"></a>
                     </div>
 
-                    <p class="ios-footer-copyright">My Nahwu · Amogenz.Inc © 2026</p>
+                    <p class="ios-footer-copyright" data-i18n="footer.copyright">My Nahwu · Amogenz.Inc © 2026</p>
 
 
                 </div>
@@ -907,11 +989,11 @@
         <div id="modal-feedback" class="ios-modal-overlay">
             <div class="ios-alert-box" id="modal-card">
                 <div id="fb-icon" class="alert-icon-box"></div>
-                <h3 id="fb-title" class="alert-title">Benar</h3>
-                <p id="fb-msg" class="alert-msg">Penjelasan...</p>
+                <h3 id="fb-title" class="alert-title" data-i18n="modal.correct_title">Benar</h3>
+                <p id="fb-msg" class="alert-msg" data-i18n="modal.default_msg">Penjelasan...</p>
                 <div class="alert-actions" id="modal-actions">
-                    <button id="fb-btn-cancel" class="alert-btn cancel" style="display: none;">Batal</button>
-                    <button id="fb-btn" class="alert-btn">Lanjut</button>
+                    <button id="fb-btn-cancel" class="alert-btn cancel" style="display: none;" data-i18n="modal.cancel">Batal</button>
+                    <button id="fb-btn" class="alert-btn" data-i18n="modal.continue">Lanjut</button>
                 </div>
             </div>
         </div>
@@ -933,17 +1015,17 @@
                             <img src="https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp" alt="My Nahwu Logo" class="rc-logo">
                             <div>
                                 <h3>My Nahwu</h3>
-                                <p>Rapor Analisis I'rob Kitab</p>
+                                <p data-i18n="report_card.subtitle">Rapor Analisis I'rob Kitab</p>
                             </div>
                         </div>
-                        <span class="rc-badge-pill">LULUS LAFADZ</span>
+                        <span class="rc-badge-pill" data-i18n="report_card.passed_badge">LULUS LAFADZ</span>
                     </div>
 
                     <div class="rc-user-info">
     <!-- AVATAR WRAPPER -->
     <div class="rc-avatar-box">
         <img id="rc-user-pp" src="https://i.ibb.co.com/G4JH6kXK/My-Nahwu.webp" alt="User Avatar" class="rc-avatar">
-        <div id="rc-avatar-pin" class="rc-avatar-pin" title="Medali Terbaik">
+        <div id="rc-avatar-pin" class="rc-avatar-pin" title="Medali Terbaik" data-i18n-title="medal.best">
             <i id="rc-pin-icon" class="ph-fill ph-medal"></i>
         </div>
     </div>
@@ -952,13 +1034,13 @@
         <!-- BARIS UTAMA: NAMA DI KIRI, GROUP PANGKAT & MEDALI DI KANAN -->
         <div class="rc-main-profile-row">
             <div class="rc-name-box">
-                <h4 id="rc-user-name">Pengguna My Nahwu</h4>
+                <h4 id="rc-user-name" data-i18n="user.default_name">Pengguna My Nahwu</h4>
                 <span id="rc-date">25 Juli 2026</span>
             </div>
 
             <!-- CONTAINER KHUSUS PANGKAT + MEDALI (VERTIKAL) -->
             <div class="rc-rank-col">
-                <span id="rc-user-rank-badge" class="rc-rank-pill">PRAJURIT</span>
+                <span id="rc-user-rank-badge" class="rc-rank-pill" data-i18n="rank.prajurit">PRAJURIT</span>
                 <span id="rc-medals-pill" class="rc-medals-pill">
                     <i class="ph-fill ph-medal"></i> <span id="rc-medals-val">0/17 Medali</span>
                 </span>
@@ -969,26 +1051,26 @@
 
                     <div class="rc-stats-grid">
                         <div class="rc-stat-box">
-                            <small>KITAB / LEVEL</small>
+                            <small data-i18n="report_card.level">KITAB / LEVEL</small>
                             <span id="rc-level-val">Jurumiyah</span>
                         </div>
                         <div class="rc-stat-box green">
-                            <small>JAWABAN BENAR</small>
+                            <small data-i18n="report_card.correct">JAWABAN BENAR</small>
                             <span id="rc-correct-val">10</span>
                         </div>
                         <div class="rc-stat-box red">
-                            <small>SALAH</small>
+                            <small data-i18n="report_card.wrong">SALAH</small>
                             <span id="rc-wrong-val">2</span>
                         </div>
                         <div class="rc-stat-box blue">
-                            <small>WINRATE</small>
+                            <small data-i18n="report_card.winrate">WINRATE</small>
                             <span id="rc-accuracy-val">83%</span>
                         </div>
                     </div>
 
                     <div class="rc-quote-box">
                         <p class="rc-arabic">من تبحر فى علم النحو اهتدى الى كل العلوم</p>
-                        <p class="rc-translation">"Barangsiapa mendalami ilmu Nahwu, akan mendapat petunjuk ke segala ilmu."</p>
+                        <p class="rc-translation" data-i18n="quote.translation">"Barangsiapa mendalami ilmu Nahwu, akan mendapat petunjuk ke segala ilmu."</p>
                     </div>
 
                     <div class="rc-footer-marketing">
@@ -1002,10 +1084,10 @@
 
                 <!-- TOMBOL AKSI RAPOR -->
                 <div class="result-actions-row">
-                    <button id="btn-share-png" class="ios-btn-share">
+                    <button id="btn-share-png" class="ios-btn-share" data-i18n="report_card.download_png">
                         <i class="ph-bold ph-share-network"></i> Unduh PNG (Bagikan)
                     </button>
-                    <button id="btn-continue-quiz" class="ios-btn-continue">
+                    <button id="btn-continue-quiz" class="ios-btn-continue" data-i18n="report_card.continue">
                         Lanjut Belajar <i class="ph-bold ph-caret-right"></i>
                     </button>
                 </div>
@@ -1020,22 +1102,22 @@
                     <div id="sheet-medal-icon-box" class="sheet-medal-icon-box">
                         <i id="sheet-medal-icon" class="ph-fill ph-medal"></i>
                     </div>
-                    <h3 id="sheet-medal-title">Nama Medali</h3>
-                    <span id="sheet-medal-status" class="sheet-status-pill locked">
+                    <h3 id="sheet-medal-title" data-i18n="medal.default_name">Nama Medali</h3>
+                    <span id="sheet-medal-status" class="sheet-status-pill locked" data-i18n="common.locked">
                         <i class="ph-bold ph-lock"></i> Terkunci
                     </span>
                     
                     <div class="sheet-info-group">
-                        <small>CARA MEMBUKA</small>
-                        <p id="sheet-medal-requirement">Syarat membuka medali...</p>
+                        <small data-i18n="medal.how_to_unlock">CARA MEMBUKA</small>
+                        <p id="sheet-medal-requirement" data-i18n="medal.default_req">Syarat membuka medali...</p>
                     </div>
 
                     <div class="sheet-info-group">
-                        <small>FILOSOFI NUSANTARA</small>
-                        <p id="sheet-medal-philosophy">Filosofi kebudayaan...</p>
+                        <small data-i18n="medal.philosophy_label">FILOSOFI NUSANTARA</small>
+                        <p id="sheet-medal-philosophy" data-i18n="medal.default_philosophy">Filosofi kebudayaan...</p>
                     </div>
 
-                    <button id="sheet-btn-close" class="ios-btn-blue margin-top-sm">Tutup</button>
+                    <button id="sheet-btn-close" class="ios-btn-blue margin-top-sm" data-i18n="common.close">Tutup</button>
                 </div>
             </div>
         </div>
@@ -1047,26 +1129,26 @@
                     <div class="report-header">
                         <div class="report-title-box">
                             <i class="ph-bold ph-warning-circle"></i>
-                            <h3>Pratinjau Laporan</h3>
+                            <h3 data-i18n="report.preview_title">Pratinjau Laporan</h3>
                         </div>
-                        <p>Periksa detail soal di bawah ini sebelum dikirim ke Instagram <b>@nahwuos</b>:</p>
+                        <p data-i18n-html="report.preview_desc">Periksa detail soal di bawah ini sebelum dikirim ke Instagram <b>@nahwuos</b>:</p>
                     </div>
                     
                     <!-- BOX PREVIEW TEKS YANG BISA DIBACA USER -->
                     <div class="report-preview-box">
-                        <pre id="report-preview-text">Memuat pratinjau...</pre>
+                        <pre id="report-preview-text" data-i18n="report.loading_preview">Memuat pratinjau...</pre>
                     </div>
 
                     <!-- CATATAN PETUNJUK -->
                     <div class="report-tip-box">
                         <i class="ph-bold ph-lightbulb"></i>
-                        <span><b>Tips:</b> Kamu bisa screenshot (SS) bagian yang kurang tepat jika ingin melampirkan foto soal ke DM.</span>
+                        <span data-i18n-html="report.tip"><b>Tips:</b> Kamu bisa screenshot (SS) bagian yang kurang tepat jika ingin melampirkan foto soal ke DM.</span>
                     </div>
 
                     <!-- TOMBOL AKSI MODAL -->
                     <div class="report-actions-row">
-                        <button id="btn-cancel-report" class="ios-btn-continue">Batal</button>
-                        <button id="btn-submit-report" class="ios-btn-share danger-bg">
+                        <button id="btn-cancel-report" class="ios-btn-continue" data-i18n="modal.cancel">Batal</button>
+                        <button id="btn-submit-report" class="ios-btn-share danger-bg" data-i18n="report.send">
                             <i class="ph-bold ph-paper-plane-tilt"></i> Kirim Laporan ke IG
                         </button>
                     </div>
@@ -1074,32 +1156,66 @@
             </div>
         </div>
  
+        <!-- IOS BOTTOM SHEET: PEMILIH BAHASA (tombol globe di navbar) -->
+        <div id="modal-lang-picker" class="ios-modal-overlay" role="dialog" aria-modal="true">
+            <div class="ios-bottom-sheet">
+                <div class="sheet-handle"></div>
+                <h3 class="lang-picker-title" data-i18n="lang.picker.title">Pilih Bahasa</h3>
+                <div class="lang-picker-list">
+                    <button class="lang-picker-item" data-lang="id" type="button">
+                        <span class="lang-picker-name">Indonesia</span>
+                        <span class="lang-picker-sub">Indonesian</span>
+                        <i class="ph-bold ph-check lang-picker-check"></i>
+                    </button>
+                    <button class="lang-picker-item" data-lang="en" type="button">
+                        <span class="lang-picker-name">English</span>
+                        <span class="lang-picker-sub">English</span>
+                        <i class="ph-bold ph-check lang-picker-check"></i>
+                    </button>
+                    <button class="lang-picker-item" data-lang="ar" type="button">
+                        <span class="lang-picker-name" lang="ar" dir="rtl">العربية</span>
+                        <span class="lang-picker-sub">Arabic</span>
+                        <i class="ph-bold ph-check lang-picker-check"></i>
+                    </button>
+                </div>
+                <button id="lang-picker-close" class="ios-btn-blue margin-top-sm" data-i18n="common.close">Tutup</button>
+            </div>
+        </div>
+
+        <!-- PIL TAWARAN BAHASA SATU-KALI (prompt kunjungan pertama, bukan modal) -->
+        <div id="lang-prompt" class="lang-prompt" role="status" hidden>
+            <i class="ph ph-globe lang-prompt-icon"></i>
+            <span id="lang-prompt-text" class="lang-prompt-text"></span>
+            <button id="lang-prompt-yes" class="lang-prompt-btn yes" type="button" data-i18n="lang.prompt.yes">Ya</button>
+            <button id="lang-prompt-no" class="lang-prompt-btn" type="button" data-i18n="lang.prompt.no">Tidak</button>
+        </div>
+
         <!-- IOS LIGHT TAB BAR -->
 <nav class="ios-tabbar">
     <button class="tab-button active" data-page="home">
         <i class="tab-icon ph-fill ph-house"></i>
-        <span>Home</span>
+        <span data-i18n="nav.home">Home</span>
     </button>
 
     <button class="tab-button" data-page="kartu">
         <i class="tab-icon ph ph-cards"></i>
-        <span>Kartu</span>
+        <span data-i18n="nav.kartu">Kartu</span>
     </button>
 
     <button class="tab-button" data-page="syarah">
         <i class="tab-icon ph ph-sparkle"></i>
-        <span>Syarah</span>
+        <span data-i18n="nav.syarah">Syarah</span>
     </button>
 
     <button class="tab-button" data-page="info">
         <i class="tab-icon ph ph-gear"></i>
-        <span>Info</span>
+        <span data-i18n="nav.info">Info</span>
     </button>
 </nav>
 
     </div>
 
-    <script type="module" src="script.js?v=3"></script>
-    <script type="module" src="nahwu-login.js?v=4"></script>
+    <script type="module" src="script.js?v=7"></script>
+    <script type="module" src="nahwu-login.js?v=6"></script>
 </body>
 </html>

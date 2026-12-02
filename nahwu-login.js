@@ -13,6 +13,8 @@
 // hanya pencapaian minimal (lihat syncAchievements).
 // ======================================================================
 
+import { t, applyI18n, getLocale } from './lang/i18n.js?v=2'; // ?v=2: i18n.js kini lazy-load kamus (v1.1.5 #6) — URL HARUS sama dengan impor di script.js supaya satu instans modul
+
 const ACC = 'https://account.amogenz.xyz';
 const CLIENT_ID = 'my-nahwu';
 const REDIRECT = 'https://nahwu.amogenz.my.id/oauth/callback';
@@ -115,7 +117,7 @@ async function startAmogenzLogin() {
     location.href = ACC + '/api/oauth/authorize?' + params;
   } catch (e) {
     if (btn) btn.disabled = false;
-    alert('Gagal memulai login. Coba lagi.');
+    alert(t('login.start_failed'));
   }
 }
 
@@ -348,22 +350,22 @@ async function syncWithRetry(maxAttempts = 3) {
 // untuk semua sebab). detail dari Identity Toolkit aman ditampilkan
 // (mis. "API key not valid") — tidak mengandung secret.
 function syncErrorText(err) {
-  if (!err) return 'Sinkronisasi gagal — coba lagi nanti.';
+  if (!err) return t('login.err.generic');
   const e = typeof err === 'string' ? { reason: err, status: 0, detail: '' } : err;
   const kode = e.status ? ' (' + e.status + ')' : '';
   switch (e.reason) {
-    case 'bridge-skor-belum-siap': return 'Skor My Nahwu belum siap — tutup lalu buka lagi Pengaturan.';
-    case 'belum-terhubung': return 'Belum terhubung — masuk dulu dengan Akun AMOGENZ.';
-    case 'needs-aksara-account': return 'Akun Aksara belum ada — buka app Aksara dulu untuk membuat profil, lalu kembali ke sini.';
-    case 'token-akses-kedaluwarsa': return 'Token akses Akun AMOGENZ kedaluwarsa — masuk ulang dengan Akun AMOGENZ.';
-    case 'firebase-kunci-salah': return 'Kunci API Firebase salah konfigurasi — laporkan ke pengembang.';
-    case 'firebase-refresh-gagal': return 'Gagal memperbarui token Firebase' + kode + ' — coba lagi nanti.';
-    case 'firebase-token-gagal': return 'Gagal menukar token di portal Akun AMOGENZ' + kode + ' — coba lagi nanti.';
-    case 'firebase-token-kosong': return 'Portal tidak mengembalikan token Firebase — coba lagi nanti.';
-    case 'firebase-signin-gagal': return 'Gagal masuk Firebase Aksara' + kode + (e.detail ? ' — ' + e.detail : '') + ' — coba lagi nanti.';
-    case 'tulis-ditolak-rules': return 'Sinkronisasi ditolak server (izin tulis' + kode + '). Login tetap tersimpan; coba lagi nanti.';
-    case 'tulis-gagal': return 'Sinkronisasi gagal' + kode + ' — periksa koneksi lalu ketuk “Sinkronkan sekarang”.';
-    default: return 'Sinkronisasi gagal — coba lagi nanti.';
+    case 'bridge-skor-belum-siap': return t('login.err.bridge_not_ready');
+    case 'belum-terhubung': return t('login.err.not_linked');
+    case 'needs-aksara-account': return t('login.err.needs_aksara_account');
+    case 'token-akses-kedaluwarsa': return t('login.err.token_expired');
+    case 'firebase-kunci-salah': return t('login.err.firebase_key_wrong');
+    case 'firebase-refresh-gagal': return t('login.err.firebase_refresh_failed', { code: kode });
+    case 'firebase-token-gagal': return t('login.err.firebase_token_failed', { code: kode });
+    case 'firebase-token-kosong': return t('login.err.firebase_token_empty');
+    case 'firebase-signin-gagal': return t('login.err.firebase_signin_failed', { code: kode, detail: e.detail ? ' — ' + e.detail : '' });
+    case 'tulis-ditolak-rules': return t('login.err.write_denied', { code: kode });
+    case 'tulis-gagal': return t('login.err.write_failed', { code: kode });
+    default: return t('login.err.generic');
   }
 }
 
@@ -381,28 +383,27 @@ function applySyncStatus() {
   const el = $('aksara-sync-note');
   const state = syncState();
   const last = Number(localStorage.getItem('mynahwu_amgz_last_sync') || 0);
-  const jam = last ? new Date(last).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+  const jam = last ? new Date(last).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) : '';
   const statusMap = {
-    'belum-terhubung': 'Belum terhubung ke Akun AMOGENZ',
-    'tersembunyi': 'Terhubung — disembunyikan dari profil Aksara',
-    'belum-terkirim': 'Terhubung — pencapaian belum terkirim',
-    'tersinkron': 'Terhubung — tampil di profil Aksara',
-    'gagal': 'Terhubung — sinkronisasi gagal',
+    'belum-terhubung': t('login.status.not_linked'),
+    'tersembunyi': t('login.status.hidden'),
+    'belum-terkirim': t('login.status.not_sent'),
+    'tersinkron': t('login.status.synced'),
+    'gagal': t('login.status.failed'),
   };
   if (statusText) statusText.textContent = statusMap[state];
   if (!el) return;
   if (state === 'belum-terhubung') {
-    el.textContent = 'Masuk dengan Akun AMOGENZ untuk menautkan pencapaian My Nahwu ke profil Aksara.';
+    el.textContent = t('login.note.sign_in');
   } else if (state === 'tersembunyi') {
-    el.textContent = 'Pencapaian disembunyikan dari profil Aksara karena saklar mati. Nyalakan saklar untuk menampilkan lagi.';
+    el.textContent = t('login.note.hidden');
   } else if (state === 'belum-terkirim') {
-    el.textContent = 'Pencapaian belum terkirim ke profil Aksara. Ketuk “Sinkronkan sekarang” di bawah.';
+    el.textContent = t('login.note.not_sent');
   } else if (state === 'tersinkron') {
-    el.textContent = 'Pencapaian disinkronkan ke profil Aksara' + (jam ? ' · ' + jam : '') + '.'
-      + (lastSyncError ? ' Sinkronisasi terakhir gagal: ' + syncErrorText(lastSyncError) : '');
+    el.textContent = t('login.note.synced', { time: jam ? ' · ' + jam : '' })
+      + (lastSyncError ? ' ' + t('login.note.synced_last_failed', { error: syncErrorText(lastSyncError) }) : '');
   } else { // gagal
-    el.textContent = syncErrorText(lastSyncError)
-      + ' Ketuk “Sinkronkan sekarang” untuk mencoba lagi.';
+    el.textContent = syncErrorText(lastSyncError) + ' ' + t('login.note.failed_suffix');
   }
 }
 
@@ -449,8 +450,8 @@ function renderAksaraRow() {
   // Kartu Akun AMOGENZ: foto (atau huruf awal bila kosong), nama, @username,
   // email, dan tanggal tertaut — semuanya dari identitas lokal yang sudah
   // tersimpan saat login; tidak ada data yang dikarang.
-  if (nameEl) nameEl.textContent = me.name || me.username || 'Pengguna AMOGENZ';
-  if (subEl) subEl.textContent = 'Tertaut ke @' + (me.username || '—');
+  if (nameEl) nameEl.textContent = me.name || me.username || t('login.default_user_name');
+  if (subEl) subEl.textContent = t('login.linked_to', { user: me.username || '—' });
   if (emailEl) {
     if (me.email) {
       emailEl.textContent = me.email;
@@ -477,8 +478,7 @@ function renderAksaraRow() {
   }
   if (sinceEl) {
     if (me.linkedAt) {
-      sinceEl.textContent = 'Tertaut sejak ' + new Date(me.linkedAt)
-        .toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+      sinceEl.textContent = t('login.linked_since', { date: new Date(me.linkedAt).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) });
       sinceEl.hidden = false;
     } else {
       sinceEl.hidden = true;
@@ -491,13 +491,13 @@ function renderAksaraRow() {
   if (rankEl) {
     if (p && p.totalBenar > 0) {
       rankEl.className = 'aksara-linked-rank';
-      rankEl.textContent = p.rank + ' · ' + p.totalBenar + ' jawaban benar · My Nahwu';
+      rankEl.textContent = t('login.rank_line', { rank: p.rank, n: p.totalBenar });
     } else if (p) {
       rankEl.className = 'aksara-linked-rank aksara-rank-empty';
-      rankEl.textContent = 'Belum ada jawaban benar — jawab kuis dulu untuk mulai naik rank.';
+      rankEl.textContent = t('login.rank_empty');
     } else {
       rankEl.className = 'aksara-linked-rank aksara-rank-empty';
-      rankEl.textContent = 'Skor My Nahwu belum siap — tutup lalu buka lagi Pengaturan.';
+      rankEl.textContent = t('login.err.bridge_not_ready');
     }
   }
   // Status atas + catatan bawah dari SATU sumber (applySyncStatus).
@@ -506,7 +506,7 @@ function renderAksaraRow() {
 
 // --- Putuskan koneksi ---------------------------------------------------------
 async function disconnectAksara() {
-  if (!confirm('Putuskan koneksi Aksara? Rank dan medali tidak akan tampil lagi di profil Aksara.')) return;
+  if (!confirm(t('login.disconnect_confirm'))) return;
   // Kirim dulu showInProfile=false supaya pil di profil Aksara ikut hilang,
   // baru hapus semua jejak lokal. Gagal kirim pun tetap putus lokal.
   try {
@@ -515,11 +515,12 @@ async function disconnectAksara() {
   } catch (e) { console.warn('[aksara] sync putus gagal (tetap putus lokal):', e); }
   clearIdentity();
   renderAksaraRow();
-  if (window.MyNahwuBridge) window.MyNahwuBridge.showToast('Koneksi Aksara diputuskan');
+  if (window.MyNahwuBridge) window.MyNahwuBridge.showToast(t('login.toast_disconnected'));
 }
 
 // --- Init --------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+  applyI18n();
   $('btn-amogenz-login')?.addEventListener('click', startAmogenzLogin);
   $('btn-aksara-disconnect')?.addEventListener('click', disconnectAksara);
   $('btn-aksara-sync')?.addEventListener('click', async (e) => {
@@ -556,4 +557,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return out;
     };
   }
+});
+
+// Bahasa diganti di Pengaturan -> terapkan ke DOM + render ulang kartu Akun AMOGENZ.
+window.addEventListener('mynahwu:lang-changed', () => {
+  applyI18n();
+  renderAksaraRow();
 });

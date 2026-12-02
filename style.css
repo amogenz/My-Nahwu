@@ -282,6 +282,163 @@ body {
 
 .ios-globe-link:active { opacity: 0.6; }
 
+/* ================= TOMBOL GLOBE BAHASA DI NAVBAR ================= */
+/* Dua globe berdampingan: kiri = ganti bahasa (tombol, + lencana kode bahasa
+   aktif), kanan = tautan Web Amogenz (tetap seperti semula). Ikon globe
+   simetris — tidak perlu dibalik/mirror saat dir=rtl; centang di daftar
+   pemilih memakai margin-inline-start agar arahnya benar di RTL. */
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ios-lang-globe-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.05);
+    color: #000000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    border: none;
+    cursor: pointer;
+    position: relative;
+    transition: opacity 0.15s;
+    padding: 0;
+}
+
+.ios-lang-globe-btn:active { opacity: 0.6; }
+
+.lang-code-badge {
+    position: absolute;
+    bottom: -3px;
+    inset-inline-end: -3px;
+    background: var(--ios-blue);
+    color: #FFFFFF;
+    font-size: 0.5rem;
+    font-weight: 800;
+    line-height: 1;
+    padding: 2px 3px;
+    border-radius: 6px;
+    pointer-events: none;
+}
+
+/* ================= PEMILIH BAHASA (BOTTOM SHEET) ================= */
+/* Memakai ulang pola .ios-modal-overlay + .ios-bottom-sheet (detail medali). */
+.lang-picker-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #000000;
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+.lang-picker-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 0.5px solid var(--ios-border);
+}
+
+.lang-picker-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 13px 4px;
+    background: none;
+    border: none;
+    border-bottom: 0.5px solid var(--ios-border);
+    cursor: pointer;
+    text-align: start;
+    font-family: inherit;
+}
+
+.lang-picker-item:active { opacity: 0.6; }
+
+.lang-picker-item.active { background: rgba(0, 122, 255, 0.07); }
+
+.lang-picker-name {
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: #000000;
+}
+
+.lang-picker-sub {
+    font-size: 0.78rem;
+    color: var(--ios-gray);
+}
+
+.lang-picker-check {
+    margin-inline-start: auto;
+    color: var(--ios-blue);
+    font-size: 1.15rem;
+    display: none;
+}
+
+.lang-picker-item.active .lang-picker-check { display: inline-block; }
+
+/* ================= PIL TAWARAN BAHASA SATU-KALI ================= */
+/* Bukan modal: pil kecil di atas tab bar (bottom 76px), tidak menutupi
+   tombol penting, tidak menghalangi splash (z-index di bawah splash 99999)
+   maupun konten utama. */
+.lang-prompt {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 76px;
+    z-index: 1500;
+    max-width: calc(100vw - 32px);
+    background: rgba(0, 0, 0, 0.88);
+    color: #FFFFFF;
+    padding: 8px 8px 8px 14px;
+    border-radius: 30px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    white-space: nowrap;
+}
+
+.lang-prompt[hidden] { display: none; }
+
+.lang-prompt-icon {
+    color: #FFFFFF;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+}
+
+.lang-prompt-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lang-prompt-btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #FFFFFF;
+    flex-shrink: 0;
+}
+
+.lang-prompt-btn.yes {
+    background: var(--ios-blue);
+    color: #FFFFFF;
+}
+
+.lang-prompt-btn:active { opacity: 0.6; }
+
 /* MARQUEE TICKER BANNER */
 .ios-ticker-bar {
     background: rgba(255, 255, 255, 0.88);
@@ -2756,4 +2913,13 @@ body[data-event] .rpc-bar-fill {
 .aksara-btn-sync:disabled {
     opacity: 0.6;
     cursor: default;
+}
+
+/* RTL: ikon panah arah (caret) dibalik — di RTL "maju" menunjuk kiri dan
+   "kembali" menunjuk kanan. Hanya caret kiri/kanan (petunjuk navigasi);
+   ikon lain (globe, putar, tautan luar) tidak dibalik. */
+html[dir="rtl"] .ph-caret-left,
+html[dir="rtl"] .ph-caret-right {
+    display: inline-block;
+    transform: scaleX(-1);
 }
